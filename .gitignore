@@ -41,3 +41,4 @@ dist/
 tmp/
 temp/
 
+.DS_Store
