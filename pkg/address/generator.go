@@ -1,6 +1,7 @@
 package address
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/decred/dcrd/hdkeychain/v3"
@@ -55,15 +56,17 @@ func (ag *Generator) SetAccount(account uint32) *Generator {
 
 // Generate generates an address at the specified index
 func (ag *Generator) Generate(index uint32) (*Address, error) {
-	if ag.mnemonic == "" {
+	if englishCodecErr != nil {
+		return nil, englishCodecErr
+	}
+	seed, err := englishCodec.Seed(ag.mnemonic, ag.passphrase)
+	if errors.Is(err, bip39.ErrInvalidMnemonic) || errors.Is(err, bip39.ErrChecksumIncorrect) {
 		return nil, ErrInvalidMnemonic
 	}
-
-	if !bip39.IsMnemonicValid(ag.mnemonic) {
-		return nil, ErrInvalidMnemonic
+	if err != nil {
+		return nil, fmt.Errorf("failed to derive mnemonic seed: %w", err)
 	}
-
-	seed := bip39.NewSeed(ag.mnemonic, ag.passphrase)
+	defer clear(seed)
 
 	masterKey, err := hdkeychain.NewMaster(seed, hdNetParams{})
 	if err != nil {

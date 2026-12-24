@@ -1,6 +1,6 @@
 module github.com/sxwebdev/gotron
 
-go 1.26.4
+go 1.27.0
 
 require (
 	github.com/decred/base58 v1.0.6
@@ -10,7 +10,7 @@ require (
 	github.com/prometheus/client_golang v1.24.1
 	github.com/shopspring/decimal v1.4.0
 	github.com/stretchr/testify v1.12.1
-	github.com/sxwebdev/go-bip39 v0.0.0-20251104152753-5b0ef6e9b27c
+	github.com/sxwebdev/go-bip39 v1.0.0
 	golang.org/x/crypto v0.57.0
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc
 	google.golang.org/grpc v1.84.0
@@ -32,6 +32,6 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/net v0.59.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
-	golang.org/x/text v0.42.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
 )

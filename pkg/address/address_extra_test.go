@@ -6,6 +6,7 @@ import (
 
 	"github.com/decred/base58"
 	"github.com/stretchr/testify/require"
+	"github.com/sxwebdev/go-bip39"
 )
 
 func TestFromPrivateKeyEdgeCases(t *testing.T) {
@@ -70,4 +71,23 @@ func TestDecodeCheckErrors(t *testing.T) {
 		_, err := decodeCheck(base58.Encode(make([]byte, 25)))
 		require.EqualError(t, err, "checksum mismatch")
 	})
+}
+
+func TestFromMnemonicCodec(t *testing.T) {
+	const phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+	for _, passphrase := range []string{"café", "cafe\u0301"} {
+		addr, err := FromMnemonic(phrase, passphrase, 0)
+		require.NoError(t, err)
+		require.Equal(t, "TUUg9Nxg4A1TQLUef9Y6PoivcwtVRWU9hG", addr.Address)
+	}
+
+	for _, invalid := range []string{
+		strings.Replace(phrase, " ", "  ", 1),
+		strings.Replace(phrase, "about", "abandon", 1),
+	} {
+		_, err := FromMnemonic(invalid, "", 0)
+		require.ErrorIs(t, err, ErrInvalidMnemonic)
+	}
+	_, err := FromMnemonic(phrase, "\xff", 0)
+	require.ErrorIs(t, err, bip39.ErrInvalidPassphrase)
 }
