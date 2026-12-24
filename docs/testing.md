@@ -190,7 +190,7 @@ func TestHealthAware_PrimaryFails_FailoverToTier1(t *testing.T) {
 - Use `grpcErr(codes.Unavailable)` from `health_test.go` for network-level
   errors; use `&HTTPStatusError{Code: 503}` (wrapped in `&TransportError{...}`)
   for HTTP failures.
-- `synctest.Test` requires Go 1.26+ (the project uses 1.26.1).
+- `synctest.Test` requires Go 1.26+ (the project requires Go 1.27+).
 
 ## Writing a New Test
 

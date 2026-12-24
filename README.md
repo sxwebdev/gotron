@@ -89,6 +89,18 @@ func main() {
 
 ### Generate Addresses
 
+**Restoring an existing wallet with go-bip39 v1.0.0**
+
+`FromMnemonic` and `Generator.Generate` now apply Unicode NFKD normalization to
+the mnemonic and passphrase. Older versions used the original bytes, so a
+passphrase such as `café` can now select a different wallet. Passphrase spaces
+still matter. Mnemonic words must have a single space between them after
+normalization. Leading, trailing and repeated spaces are rejected.
+
+Before upgrading, verify the derived address against a known address at the
+same index. If it differs, use the original software and inputs to recover
+the existing wallet.
+
 ```go
 import "github.com/sxwebdev/gotron/pkg/address"
 

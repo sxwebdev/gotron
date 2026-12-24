@@ -11,6 +11,7 @@ import (
 	"github.com/decred/base58"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/sxwebdev/go-bip39"
+	"github.com/sxwebdev/go-bip39/wordlists"
 )
 
 const (
@@ -44,6 +45,9 @@ type Address struct {
 	Mnemonic        string
 }
 
+// The English word list is fixed and the codec is safe for concurrent use.
+var englishCodec, englishCodecErr = bip39.NewCodec(wordlists.English())
+
 // GenerateMnemonic generates a new BIP39 mnemonic phrase
 // strength should be 128, 160, 192, 224, or 256 bits
 func GenerateMnemonic(strength int) (string, error) {
@@ -51,12 +55,15 @@ func GenerateMnemonic(strength int) (string, error) {
 		return "", errors.New("invalid strength: must be 128, 160, 192, 224, or 256")
 	}
 
+	if englishCodecErr != nil {
+		return "", englishCodecErr
+	}
 	entropy, err := bip39.NewEntropy(strength)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate entropy: %w", err)
 	}
 
-	mnemonic, err := bip39.NewMnemonic(entropy)
+	mnemonic, err := englishCodec.NewMnemonic(entropy)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate mnemonic: %w", err)
 	}

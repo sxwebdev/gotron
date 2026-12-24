@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 gRPC **or** HTTP REST, load-balances across multiple nodes, and exposes an ergonomic string/decimal
 API for accounts, transfers, TRC20 tokens, resource delegation, Stake 2.0, and SR voting.
 
-Go 1.26. Depends on the `decred` crypto stack (not `btcsuite`), `shopspring/decimal` for money math,
+Go 1.27. Depends on the `decred` crypto stack (not `btcsuite`), `shopspring/decimal` for money math,
 and Tron's protobuf definitions vendored under `schema/pb/`.
 
 ## Commands
