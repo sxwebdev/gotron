@@ -73,7 +73,7 @@ func TestEstimateDeployContractPricesWhatWouldBeDeployed(t *testing.T) {
 	req.ConstructorParams = `[{"uint256":"1000000"},{"address":"` + testAddr2 + `"}]`
 
 	p := &deployProbe{energy: 2021}
-	res, err := p.client(t).EstimateDeployContract(context.Background(), req)
+	res, err := p.client(t).EstimateDeployContract(t.Context(), req)
 	require.NoError(t, err)
 
 	// The bytecode the node was asked to simulate is byte-for-byte the bytecode
@@ -137,7 +137,7 @@ func TestEstimateDeployContractPricesTheTransactionNotTheRequest(t *testing.T) {
 		},
 	})
 
-	_, err := c.EstimateDeployContract(context.Background(), toyDeployRequest())
+	_, err := c.EstimateDeployContract(t.Context(), toyDeployRequest())
 	require.NoError(t, err)
 
 	require.NotNil(t, simulated)
@@ -155,13 +155,13 @@ func TestEstimateDeployContractRejectsANonDeployment(t *testing.T) {
 		},
 	})
 
-	_, err := c.EstimateDeployContract(context.Background(), toyDeployRequest())
+	_, err := c.EstimateDeployContract(t.Context(), toyDeployRequest())
 	require.ErrorIs(t, err, ErrInvalidTransaction)
 }
 
 func TestEstimateDeployContractCharges(t *testing.T) {
 	p := &deployProbe{energy: 2021}
-	res, err := p.client(t).EstimateDeployContract(context.Background(), toyDeployRequest())
+	res, err := p.client(t).EstimateDeployContract(t.Context(), toyDeployRequest())
 	require.NoError(t, err)
 
 	// The deployer pays the deployment's energy in full. consume_user_resource_percent
@@ -191,7 +191,7 @@ func TestEstimateDeployContractSubsidyIsNotApplied(t *testing.T) {
 	req.ConsumeUserResourcePercent = 0
 
 	p := &deployProbe{energy: 2021}
-	res, err := p.client(t).EstimateDeployContract(context.Background(), req)
+	res, err := p.client(t).EstimateDeployContract(t.Context(), req)
 	require.NoError(t, err)
 
 	require.True(t, res.Usage.ContractEnergy.IsZero())
@@ -216,7 +216,7 @@ func TestEstimateDeployContractValidation(t *testing.T) {
 			req := toyDeployRequest()
 			tc.mutate(&req)
 
-			_, err := p.client(t).EstimateDeployContract(context.Background(), req)
+			_, err := p.client(t).EstimateDeployContract(t.Context(), req)
 			require.ErrorIs(t, err, tc.wantErr)
 			// A request the SDK can reject must not reach the node.
 			require.Nil(t, p.built)
@@ -238,7 +238,7 @@ func TestEstimateDeployContractSurfacesAFailingConstructor(t *testing.T) {
 		},
 	})
 
-	_, err := c.EstimateDeployContract(context.Background(), toyDeployRequest())
+	_, err := c.EstimateDeployContract(t.Context(), toyDeployRequest())
 	require.ErrorIs(t, err, ErrContractCallFailed)
 	require.ErrorContains(t, err, "REVERT")
 }

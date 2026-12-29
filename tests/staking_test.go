@@ -35,7 +35,7 @@ func TestGetStakeInfo_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	info, err := c.GetStakeInfo(ctx, stakedAddress)
@@ -51,7 +51,7 @@ func TestGetStakeInfo_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	info, err := c.GetStakeInfo(ctx, stakedAddress)
@@ -67,7 +67,7 @@ func TestGetAvailableUnstakeCount_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	count, err := c.GetAvailableUnstakeCount(ctx, stakedAddress)
@@ -82,7 +82,7 @@ func TestGetAvailableUnstakeCount_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	count, err := c.GetAvailableUnstakeCount(ctx, stakedAddress)
@@ -97,7 +97,7 @@ func TestGetWithdrawableUnstaked_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	amount, err := c.GetWithdrawableUnstaked(ctx, stakedAddress)
@@ -116,7 +116,7 @@ func TestGetWithdrawableUnstaked_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	amount, err := c.GetWithdrawableUnstaked(ctx, stakedAddress)

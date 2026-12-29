@@ -42,8 +42,8 @@ func TestCheckTransactionAcceptsWhatTheNodeBuilt(t *testing.T) {
 	// all, so there is no validation verdict to report.
 	err := checkTransaction(&api.TransactionExtention{})
 	require.ErrorIs(t, err, ErrInvalidTransaction)
-	var cve *ContractValidateError
-	require.False(t, errors.As(err, &cve))
+	_, ok := errors.AsType[*ContractValidateError](err)
+	require.False(t, ok)
 
 	err = checkTransaction(&api.TransactionExtention{Result: &api.Return{Result: true}})
 	require.ErrorIs(t, err, ErrInvalidTransaction)
@@ -160,7 +160,7 @@ func TestValidateErrorLeavesTheNodeInThePool(t *testing.T) {
 		},
 	})
 
-	_, err := c.Stake(context.Background(), testAddr, ResourceTypeEnergy, SUN(1))
+	_, err := c.Stake(t.Context(), testAddr, ResourceTypeEnergy, SUN(1))
 
 	var cve *ContractValidateError
 	require.ErrorAs(t, err, &cve)

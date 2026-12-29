@@ -25,7 +25,7 @@ func TestGetBlockRange_LargeResponse_GRPC(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 
 	// Fetch 100 blocks - response is ~13MB, requires MaxCallRecvMsgSize > 4MB default
@@ -53,7 +53,7 @@ func TestGetBlockRange_LargeResponse_HTTP(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 
 	startBlock := int64(79845122)

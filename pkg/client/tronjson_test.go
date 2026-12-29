@@ -3,7 +3,8 @@ package client
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/v2"
+	"math"
 	"net/http"
 	"testing"
 
@@ -487,5 +488,36 @@ func TestDecodeTronNodeInfoScalars(t *testing.T) {
 			}
 			require.Error(t, decodeTronJSON([]byte(body), msg))
 		})
+	}
+}
+
+func TestDecodeTronIntegerLimits(t *testing.T) {
+	var p core.Proposal
+	require.NoError(t, decodeTronJSON([]byte(`{"parameters":[{"key":9007199254740993,"value":9223372036854775807},{"key":2,"value":-9223372036854775808}]}`), &p))
+	require.Equal(t, map[int64]int64{9007199254740993: math.MaxInt64, 2: math.MinInt64}, p.GetParameters())
+	for _, value := range []string{"9223372036854775808", "-9223372036854775809", "1.5", "1e2"} {
+		t.Run(value, func(t *testing.T) {
+			t.Parallel()
+			require.Error(t, decodeTronJSON([]byte(`{"balance":`+value+`}`), new(core.Account)))
+		})
+	}
+}
+
+func TestHTTPPermissionJSONDefaults(t *testing.T) {
+	data, err := json.Marshal(permissionRequest(&core.Permission{}))
+	require.NoError(t, err)
+	require.JSONEq(t, `{"type":0,"permission_name":"","threshold":0,"keys":[]}`, string(data))
+	data, err = json.Marshal(permissionRequest(&core.Permission{Id: 2, ParentId: 1}))
+	require.NoError(t, err)
+	require.JSONEq(t, `{"type":0,"id":2,"parent_id":1,"permission_name":"","threshold":0,"keys":[]}`, string(data))
+}
+
+func TestDecodeTronRejectsMalformedJSON(t *testing.T) {
+	for _, input := range []string{
+		`{"balance":1,"balance":2}`,
+		`{"balance":1} {}`,
+		"{\"unknown\":\"\xff\"}",
+	} {
+		require.Error(t, decodeTronJSON([]byte(input), &core.Account{}), "%q", input)
 	}
 }

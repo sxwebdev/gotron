@@ -216,11 +216,6 @@ func fillFakeTX(tx *core.Transaction) error {
 	tx.Ret = nil
 
 	// Bandwidth depends on the serialized signature length, not its contents.
-	// A real signature here used to make estimates fail in pure-Go builds:
-	// decred's and go-ethereum's secp256k1 curve adapters are mathematically the
-	// same curve but have different Go types, which crypto.Sign rejects when
-	// CGO is disabled. The transaction is never validated or broadcast, so a
-	// fixed-size placeholder is both sufficient and deterministic.
 	tx.Signature = append(tx.Signature, make([]byte, 65))
 
 	return nil

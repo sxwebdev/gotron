@@ -27,7 +27,8 @@ type controllableTransport struct {
 
 	liveCallCount atomic.Int64
 	probeCount    atomic.Int64
-	closed        atomic.Bool
+	closeCount    atomic.Int64
+	closeErr      error
 }
 
 func newCT(name string) *controllableTransport {
@@ -255,8 +256,8 @@ func (c *controllableTransport) TotalTransaction(ctx context.Context) (*api.Numb
 }
 
 func (c *controllableTransport) Close() error {
-	c.closed.Store(true)
-	return nil
+	c.closeCount.Add(1)
+	return c.closeErr
 }
 
 // testHarness wires up a HealthAwareTransport with N controllableTransport

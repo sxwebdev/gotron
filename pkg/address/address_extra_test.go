@@ -1,12 +1,13 @@
 package address
 
 import (
+	"encoding/json/v2"
 	"strings"
 	"testing"
 
-	"github.com/decred/base58"
 	"github.com/stretchr/testify/require"
 	"github.com/sxwebdev/go-bip39"
+	"github.com/sxwebdev/gotron/pkg/tronutils"
 )
 
 func TestFromPrivateKeyEdgeCases(t *testing.T) {
@@ -14,63 +15,23 @@ func TestFromPrivateKeyEdgeCases(t *testing.T) {
 		_, err := FromPrivateKey("abcd") // decodes to 2 bytes, not 32
 		require.Error(t, err)
 	})
-	t.Run("zero key fails ToECDSA", func(t *testing.T) {
+	t.Run("zero key", func(t *testing.T) {
 		_, err := FromPrivateKey(strings.Repeat("0", 64))
 		require.Error(t, err)
 	})
 }
 
-func TestFromECDSANil(t *testing.T) {
-	_, err := fromECDSA(nil, "")
+func TestFromKeyNil(t *testing.T) {
+	_, err := fromKey(nil, "")
 	require.ErrorIs(t, err, ErrInvalidPrivateKey)
 }
 
-func TestPubKeyToAddressNil(t *testing.T) {
-	require.Equal(t, "", pubKeyToAddress(nil))
-}
-
-func TestValidateLengthAndPrefix(t *testing.T) {
-	t.Run("wrong length", func(t *testing.T) {
-		// Valid checksum, but a 10-byte payload instead of 21.
-		err := Validate(encodeCheck(make([]byte, 10)))
-		require.ErrorContains(t, err, "invalid address length")
-	})
-
-	t.Run("wrong prefix", func(t *testing.T) {
-		payload := make([]byte, addressLength)
-		payload[0] = 0x42 // not the mainnet prefix
-		err := Validate(encodeCheck(payload))
-		require.ErrorContains(t, err, "invalid address prefix")
-	})
-}
-
-func TestEncodeCheckDoesNotMutateInput(t *testing.T) {
-	// Two payloads share one backing array; encoding the first must not corrupt
-	// the second (append-aliasing regression).
-	buf := make([]byte, 2*addressLength)
-	for i := range buf {
-		buf[i] = byte(i + 1)
+func TestValidateMalformedAddress(t *testing.T) {
+	wrongPrefix := make([]byte, tronutils.AddressLength)
+	wrongPrefix[0] = 0x42
+	for _, input := range []string{"", tronutils.EncodeCheck(make([]byte, 10)), tronutils.EncodeCheck(wrongPrefix), tronutils.Encode([]byte{1, 2}), tronutils.Encode(append([]byte{0x41}, make([]byte, 24)...))} {
+		require.ErrorIs(t, Validate(input), ErrInvalidAddress)
 	}
-	first := buf[:addressLength]
-	second := buf[addressLength:]
-	want := append([]byte(nil), second...)
-
-	_ = encodeCheck(first)
-
-	require.Equal(t, want, second, "encodeCheck must not corrupt neighbouring bytes")
-}
-
-func TestDecodeCheckErrors(t *testing.T) {
-	t.Run("too short", func(t *testing.T) {
-		_, err := decodeCheck(base58.Encode([]byte{1, 2}))
-		require.EqualError(t, err, "invalid encoded data")
-	})
-
-	t.Run("checksum mismatch", func(t *testing.T) {
-		// 25 raw bytes with a checksum that does not match the payload.
-		_, err := decodeCheck(base58.Encode(make([]byte, 25)))
-		require.EqualError(t, err, "checksum mismatch")
-	})
 }
 
 func TestFromMnemonicCodec(t *testing.T) {
@@ -90,4 +51,20 @@ func TestFromMnemonicCodec(t *testing.T) {
 	}
 	_, err := FromMnemonic(phrase, "\xff", 0)
 	require.ErrorIs(t, err, bip39.ErrInvalidPassphrase)
+}
+
+func TestAddressOwnsNativeKey(t *testing.T) {
+	t.Parallel()
+	a, err := FromMnemonic(testMnemonic, "", 0)
+	require.NoError(t, err)
+	require.True(t, a.PublicKey.IsEqual(a.PrivateKey.PubKey()))
+	pub := a.PublicKeyHex()
+	require.Len(t, pub, 66)
+	require.Len(t, a.PrivateKeyHex(), 64)
+	data, err := json.Marshal(a)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"Address":"`+a.Address+`"}`, string(data))
+	a.PrivateKey.Zero()
+	require.Empty(t, a.PrivateKeyHex())
+	require.Equal(t, pub, a.PublicKeyHex())
 }

@@ -1,7 +1,6 @@
 package client_test
 
 import (
-	"context"
 	"math/big"
 	"testing"
 
@@ -22,8 +21,7 @@ const (
 )
 
 func TestEstimateTransfer_Validation(t *testing.T) {
-	c, err := initClient()
-	require.NoError(t, err)
+	c := initClient(t)
 
 	one, err := client.FromTokenUnits(big.NewInt(1))
 	require.NoError(t, err)
@@ -42,7 +40,7 @@ func TestEstimateTransfer_Validation(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				res, err := c.EstimateTRXTransfer(context.Background(), tc.from, tc.to, tc.amount)
+				res, err := c.EstimateTRXTransfer(t.Context(), tc.from, tc.to, tc.amount)
 				require.ErrorIs(t, err, tc.wantErr)
 				require.Nil(t, res)
 			})
@@ -63,7 +61,7 @@ func TestEstimateTransfer_Validation(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				res, err := c.EstimateTRC20Transfer(context.Background(), tc.from, tc.to, tc.contract, tc.amount)
+				res, err := c.EstimateTRC20Transfer(t.Context(), tc.from, tc.to, tc.contract, tc.amount)
 				require.ErrorIs(t, err, tc.wantErr)
 				require.Nil(t, res)
 			})
@@ -72,8 +70,7 @@ func TestEstimateTransfer_Validation(t *testing.T) {
 }
 
 func TestEstimateTransfer_TRX(t *testing.T) {
-	c, err := initClient()
-	require.NoError(t, err)
+	c := initClient(t)
 
 	cases := []struct {
 		name              string
@@ -88,7 +85,7 @@ func TestEstimateTransfer_TRX(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			res, err := c.EstimateTRXTransfer(
-				context.Background(),
+				t.Context(),
 				estimateFromAddress,
 				tc.to,
 				client.MustFromTRX(decimal.NewFromInt(1)),
@@ -131,8 +128,7 @@ func TestEstimateTransfer_TRX(t *testing.T) {
 }
 
 func TestEstimateTransfer_TRC20(t *testing.T) {
-	c, err := initClient()
-	require.NoError(t, err)
+	c := initClient(t)
 
 	cases := []struct {
 		name string
@@ -149,7 +145,7 @@ func TestEstimateTransfer_TRC20(t *testing.T) {
 			require.NoError(t, err)
 
 			res, err := c.EstimateTRC20Transfer(
-				context.Background(),
+				t.Context(),
 				estimateFromAddress,
 				tc.to,
 				usdtTRC20Contract,

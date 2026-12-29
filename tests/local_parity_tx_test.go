@@ -38,8 +38,8 @@ type buildOutcome struct {
 func outcomeOf(t *testing.T, ext *api.TransactionExtention, err error) buildOutcome {
 	t.Helper()
 	if err != nil {
-		var cve *client.ContractValidateError
-		require.True(t, errors.As(err, &cve), "not a refusal: %v", err)
+		cve, ok := errors.AsType[*client.ContractValidateError](err)
+		require.True(t, ok, "not a refusal: %v", err)
 		return buildOutcome{reason: refusalReason(cve.Message)}
 	}
 	if code := ext.GetResult().GetCode(); code != api.Return_SUCCESS {

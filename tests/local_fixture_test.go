@@ -2,15 +2,17 @@ package tests
 
 import (
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"math/big"
 	"os"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/stretchr/testify/require"
+	"github.com/sxwebdev/gotron/internal/keys"
+	"github.com/sxwebdev/gotron/pkg/address"
 	"github.com/sxwebdev/gotron/pkg/client"
 	"github.com/sxwebdev/gotron/pkg/tronutils"
 	"github.com/sxwebdev/gotron/schema/pb/api"
@@ -18,20 +20,25 @@ import (
 )
 
 // localAccount marshals with its key so that a cached fixture can sign again.
-func (a localAccount) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]string{"address": a.Address, "key": hex.EncodeToString(crypto.FromECDSA(a.Key))})
+func (a localAccount) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if a.Key == nil || a.Key.Key.IsZero() {
+		return keys.ErrInvalidPrivateKey
+	}
+	raw := a.Key.Serialize()
+	defer clear(raw)
+	return json.MarshalEncode(enc, map[string]string{"address": a.Address, "key": hex.EncodeToString(raw)})
 }
 
-func (a *localAccount) UnmarshalJSON(b []byte) error {
+func (a *localAccount) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var raw map[string]string
-	if err := json.Unmarshal(b, &raw); err != nil {
+	if err := json.UnmarshalDecode(dec, &raw); err != nil {
 		return err
 	}
-	key, err := crypto.HexToECDSA(raw["key"])
+	key, err := address.FromPrivateKey(raw["key"])
 	if err != nil {
 		return err
 	}
-	a.Address, a.Key = raw["address"], key
+	a.Address, a.Key = raw["address"], key.PrivateKey
 	return nil
 }
 
@@ -359,4 +366,17 @@ func enableChainParameter(t *testing.T, id int64, key string) func() {
 			}
 		}
 	}
+}
+
+func TestFixtureAccountJSON(t *testing.T) {
+	t.Parallel()
+	const fixture = `{"address":"` + localWitnessAddress + `","key":"` + localWitnessKey + `"}`
+	var account localAccount
+	require.NoError(t, json.Unmarshal([]byte(fixture), &account))
+	defer account.Key.Zero()
+	require.Equal(t, localWitnessAddress, account.Address)
+	require.Equal(t, localWitnessAddress, tronutils.PubkeyToAddress(account.Key.PubKey()).String())
+	data, err := json.Marshal(account)
+	require.NoError(t, err)
+	require.JSONEq(t, fixture, string(data))
 }

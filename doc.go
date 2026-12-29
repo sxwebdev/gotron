@@ -193,7 +193,6 @@
 //	}
 //
 //	fmt.Printf("Address: %s\n", addr.Address)
-//	fmt.Printf("Private Key: %s\n", addr.PrivateKey)
 //
 // # Transactions
 //
@@ -223,7 +222,8 @@
 //	if err != nil {
 //	    log.Fatal(err)
 //	}
-//	err = tron.SignTransaction(tx.Transaction, signer.PrivateKeyECDSA)
+//	defer signer.PrivateKey.Zero()
+//	err = tron.SignTransaction(tx.Transaction, signer.PrivateKey)
 //	if err != nil {
 //	    log.Fatal(err)
 //	}

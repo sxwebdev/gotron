@@ -14,7 +14,7 @@ func TestMultiNode_RoundRobin(t *testing.T) {
 	c := newMultiNodeClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	// Make multiple requests - they should alternate between gRPC and HTTP
@@ -33,7 +33,7 @@ func TestMultiNode_GetAccount(t *testing.T) {
 	c := newMultiNodeClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	// Make multiple account requests
@@ -50,7 +50,7 @@ func TestMultiNode_GetAccountBalance(t *testing.T) {
 	c := newMultiNodeClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	// Make multiple balance requests
@@ -67,7 +67,7 @@ func TestMultiNode_TRC20GetName(t *testing.T) {
 	c := newMultiNodeClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	// Make multiple TRC20 name requests
@@ -84,7 +84,7 @@ func TestMultiNode_ChainParams(t *testing.T) {
 	c := newMultiNodeClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	// Make multiple chain params requests
@@ -116,7 +116,7 @@ func TestMultiNode_SameProtocol(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	for i := range 4 {

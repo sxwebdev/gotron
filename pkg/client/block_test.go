@@ -14,7 +14,7 @@ func TestGetLastBlockHeight(t *testing.T) {
 		c := newTestClient(&fakeTransport{
 			getNowBlock: func(context.Context) (*api.BlockExtention, error) { return nil, nil },
 		})
-		_, err := c.GetLastBlockHeight(context.Background())
+		_, err := c.GetLastBlockHeight(t.Context())
 		require.ErrorIs(t, err, ErrNilResponse)
 	})
 
@@ -24,7 +24,7 @@ func TestGetLastBlockHeight(t *testing.T) {
 				return &api.BlockExtention{}, nil
 			},
 		})
-		_, err := c.GetLastBlockHeight(context.Background())
+		_, err := c.GetLastBlockHeight(t.Context())
 		require.ErrorIs(t, err, ErrNilResponse)
 	})
 
@@ -36,7 +36,7 @@ func TestGetLastBlockHeight(t *testing.T) {
 				}, nil
 			},
 		})
-		h, err := c.GetLastBlockHeight(context.Background())
+		h, err := c.GetLastBlockHeight(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), h)
 	})
@@ -47,7 +47,7 @@ func TestGetBlockByHeight(t *testing.T) {
 		c := newTestClient(&fakeTransport{
 			getBlockByNum: func(context.Context, int64) (*api.BlockExtention, error) { return nil, nil },
 		})
-		_, err := c.GetBlockByHeight(context.Background(), 1)
+		_, err := c.GetBlockByHeight(t.Context(), 1)
 		require.ErrorIs(t, err, ErrNilResponse)
 	})
 
@@ -59,7 +59,7 @@ func TestGetBlockByHeight(t *testing.T) {
 				return &api.BlockExtention{}, nil
 			},
 		})
-		_, err := c.GetBlockByHeight(context.Background(), 12345)
+		_, err := c.GetBlockByHeight(t.Context(), 12345)
 		require.NoError(t, err)
 		require.Equal(t, int64(12345), gotNum)
 	})

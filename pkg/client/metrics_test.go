@@ -315,7 +315,7 @@ func TestMetricsTransportSuccess(t *testing.T) {
 	mock := &mockMetricsCollector{}
 	mt := NewMetricsTransport(&mockTransport{}, mock, "tron")
 
-	_, _ = mt.GetNowBlock(context.Background())
+	_, _ = mt.GetNowBlock(t.Context())
 
 	if len(mock.requests) != 1 {
 		t.Fatalf("expected 1 request, got %d", len(mock.requests))
@@ -339,7 +339,7 @@ func TestMetricsTransportError(t *testing.T) {
 	mock := &mockMetricsCollector{}
 	mt := NewMetricsTransport(&mockTransport{err: errors.New("connection refused")}, mock, "tron")
 
-	_, err := mt.GetNowBlock(context.Background())
+	_, err := mt.GetNowBlock(t.Context())
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -356,7 +356,7 @@ func TestMetricsTransportCustomBlockchain(t *testing.T) {
 	mock := &mockMetricsCollector{}
 	mt := NewMetricsTransport(&mockTransport{}, mock, "ethereum")
 
-	_, _ = mt.GetNowBlock(context.Background())
+	_, _ = mt.GetNowBlock(t.Context())
 
 	if len(mock.requests) != 1 {
 		t.Fatalf("expected 1 request, got %d", len(mock.requests))
@@ -370,7 +370,7 @@ func TestMetricsTransportDefaultBlockchain(t *testing.T) {
 	mock := &mockMetricsCollector{}
 	mt := NewMetricsTransport(&mockTransport{}, mock, "")
 
-	_, _ = mt.GetNowBlock(context.Background())
+	_, _ = mt.GetNowBlock(t.Context())
 
 	if len(mock.requests) != 1 {
 		t.Fatalf("expected 1 request, got %d", len(mock.requests))

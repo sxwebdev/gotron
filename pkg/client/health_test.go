@@ -30,15 +30,13 @@ func grpcErr(c codes.Code) error {
 	}
 }
 
-func bgctx() context.Context { return context.Background() }
-
 // (a) Все primary healthy → round-robin внутри tier 0.
 func TestHealthAware_AllPrimaryHealthy_RoundRobin(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t, []int{0, 0, 0}, HealthConfig{})
 
 		for range 6 {
-			_, err := h.transport.GetAccount(bgctx(), &core.Account{})
+			_, err := h.transport.GetAccount(t.Context(), &core.Account{})
 			require.NoError(t, err)
 		}
 
@@ -65,7 +63,7 @@ func TestHealthAware_PrimaryFails_FailoverToTier1(t *testing.T) {
 
 		// Four live calls — round-robin will hit each primary twice → both unhealthy.
 		for range 4 {
-			_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+			_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		}
 		assert.False(t, h.nodeHealthy(0))
 		assert.False(t, h.nodeHealthy(1))
@@ -74,7 +72,7 @@ func TestHealthAware_PrimaryFails_FailoverToTier1(t *testing.T) {
 
 		// Fifth call should go to tier 1.
 		h.nodes[2].setNextErr(nil)
-		_, err := h.transport.GetAccount(bgctx(), &core.Account{})
+		_, err := h.transport.GetAccount(t.Context(), &core.Account{})
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), h.nodes[2].liveCallCount.Load())
 	})
@@ -93,7 +91,7 @@ func TestHealthAware_PrimaryRecovers_BackToTier0(t *testing.T) {
 
 		// Knock primary out via a single live failure.
 		h.nodes[0].setNextErr(grpcErr(codes.Unavailable))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		require.False(t, h.nodeHealthy(0))
 		require.Equal(t, int64(1), h.activeTier())
 
@@ -102,19 +100,17 @@ func TestHealthAware_PrimaryRecovers_BackToTier0(t *testing.T) {
 		h.nodes[0].setNextErr(nil)
 
 		// First unhealthy probe (after 5s).
-		time.Sleep(6 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(6 * time.Second)
 		assert.False(t, h.nodeHealthy(0), "after 1 successful probe, still unhealthy (need 2)")
 
 		// Second probe → recovery.
-		time.Sleep(5 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(5 * time.Second)
 		assert.True(t, h.nodeHealthy(0))
 		assert.Equal(t, int64(0), h.activeTier())
 
 		// Live call now hits primary.
 		live0Before := h.nodes[0].liveCallCount.Load()
-		_, err := h.transport.GetAccount(bgctx(), &core.Account{})
+		_, err := h.transport.GetAccount(t.Context(), &core.Account{})
 		require.NoError(t, err)
 		assert.Equal(t, live0Before+1, h.nodes[0].liveCallCount.Load())
 	})
@@ -133,12 +129,12 @@ func TestHealthAware_AllUnhealthy_Error(t *testing.T) {
 		h.nodes[1].setNextErr(grpcErr(codes.Unavailable))
 
 		// Burn through all nodes; both flip to unhealthy.
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		require.False(t, h.nodeHealthy(0))
 		require.False(t, h.nodeHealthy(1))
 
-		_, err := h.transport.GetAccount(bgctx(), &core.Account{})
+		_, err := h.transport.GetAccount(t.Context(), &core.Account{})
 		assert.ErrorIs(t, err, ErrNoHealthyNodes)
 	})
 }
@@ -153,17 +149,17 @@ func TestHealthAware_MultiTier_TwoTiersDown(t *testing.T) {
 			InactiveTierInterval: time.Hour,
 		})
 		h.nodes[0].setNextErr(grpcErr(codes.Unavailable))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{}) // tier 0 → unhealthy
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{}) // tier 0 → unhealthy
 
 		h.nodes[1].setNextErr(grpcErr(codes.Unavailable))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{}) // tier 1 → unhealthy
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{}) // tier 1 → unhealthy
 
 		require.False(t, h.nodeHealthy(0))
 		require.False(t, h.nodeHealthy(1))
 		require.True(t, h.nodeHealthy(2))
 		assert.Equal(t, int64(2), h.activeTier())
 
-		_, err := h.transport.GetAccount(bgctx(), &core.Account{})
+		_, err := h.transport.GetAccount(t.Context(), &core.Account{})
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), h.nodes[2].liveCallCount.Load())
 	})
@@ -183,12 +179,10 @@ func TestHealthAware_HealthyProbeInterval(t *testing.T) {
 		synctest.Wait()
 		assert.Equal(t, int64(0), h.nodes[0].probeCount.Load())
 
-		time.Sleep(31 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(31 * time.Second)
 		assert.Equal(t, int64(1), h.nodes[0].probeCount.Load())
 
-		time.Sleep(30 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(30 * time.Second)
 		assert.Equal(t, int64(2), h.nodes[0].probeCount.Load())
 	})
 }
@@ -209,14 +203,13 @@ func TestHealthAware_ConcurrentRequestsRace(t *testing.T) {
 		for range 50 {
 			wg.Go(func() {
 				for range 4 {
-					_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+					_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 				}
 			})
 		}
 		// Let the probes tick a few times during the storm.
-		time.Sleep(500 * time.Millisecond)
+		synctest.Sleep(500 * time.Millisecond)
 		wg.Wait()
-		synctest.Wait()
 	})
 }
 
@@ -231,8 +224,7 @@ func TestHealthAware_CloseStopsGoroutines(t *testing.T) {
 			InactiveTierInterval: 100 * time.Millisecond,
 		})
 		// Drive a few probe rounds before close.
-		time.Sleep(500 * time.Millisecond)
-		synctest.Wait()
+		synctest.Sleep(500 * time.Millisecond)
 		require.NoError(t, h.transport.Close())
 	})
 
@@ -260,7 +252,7 @@ func TestHealthAware_LogicalErrorDoesNotMarkUnhealthy(t *testing.T) {
 		h.nodes[0].setNextErr(grpcErr(codes.InvalidArgument))
 
 		for range 10 {
-			_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+			_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		}
 		assert.True(t, h.nodeHealthy(0))
 		assert.Equal(t, int64(10), h.nodes[0].liveCallCount.Load())
@@ -279,13 +271,13 @@ func TestHealthAware_FailureThresholdSynchronous(t *testing.T) {
 		})
 		h.nodes[0].setNextErr(grpcErr(codes.Unavailable))
 
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{}) // failure 1
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{}) // failure 1
 		assert.True(t, h.nodeHealthy(0))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{}) // failure 2 → unhealthy
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{}) // failure 2 → unhealthy
 		assert.False(t, h.nodeHealthy(0))
 
 		h.nodes[1].setNextErr(nil)
-		_, err := h.transport.GetAccount(bgctx(), &core.Account{})
+		_, err := h.transport.GetAccount(t.Context(), &core.Account{})
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), h.nodes[1].liveCallCount.Load())
 	})
@@ -302,17 +294,15 @@ func TestHealthAware_RecoveryThreshold(t *testing.T) {
 			InactiveTierInterval: time.Hour,
 		})
 		h.nodes[0].setNextErr(grpcErr(codes.Unavailable))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		require.False(t, h.nodeHealthy(0))
 
 		h.nodes[0].setProbeErr(nil)
 
-		time.Sleep(6 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(6 * time.Second)
 		assert.False(t, h.nodeHealthy(0), "1 successful probe must not be enough")
 
-		time.Sleep(5 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(5 * time.Second)
 		assert.True(t, h.nodeHealthy(0), "2 successful probes recover the node")
 	})
 }
@@ -330,7 +320,7 @@ func TestHealthAware_PoolMetricsUpdate(t *testing.T) {
 		assert.Equal(t, recordedPool{"tron", 2, 2, 0}, h.lastPool())
 
 		h.nodes[0].setNextErr(grpcErr(codes.Unavailable))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 
 		assert.Equal(t, recordedPool{"tron", 2, 1, 1}, h.lastPool())
 	})
@@ -349,7 +339,7 @@ func TestHealthAware_CustomClassifyErr(t *testing.T) {
 		})
 		// InvalidArgument would normally be ignored, but custom classifier counts it.
 		h.nodes[0].setNextErr(grpcErr(codes.InvalidArgument))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		assert.False(t, h.nodeHealthy(0))
 	})
 }
@@ -378,8 +368,7 @@ func TestHealthAware_CloseDuringProbe(t *testing.T) {
 		})
 
 		// Wait for the first probe to land in the blocking branch.
-		time.Sleep(150 * time.Millisecond)
-		synctest.Wait()
+		synctest.Sleep(150 * time.Millisecond)
 
 		select {
 		case <-probeStarted:
@@ -387,7 +376,7 @@ func TestHealthAware_CloseDuringProbe(t *testing.T) {
 			t.Fatal("probe never started")
 		}
 
-		// Close must unblock the probe via stopCh-driven ctx cancellation.
+		// Close must unblock the probe by cancelling its context.
 		closeDone := make(chan error, 1)
 		go func() { closeDone <- h.transport.Close() }()
 
@@ -395,7 +384,7 @@ func TestHealthAware_CloseDuringProbe(t *testing.T) {
 		case err := <-closeDone:
 			require.NoError(t, err)
 		case <-time.After(time.Minute):
-			t.Fatal("Close hung — probe ctx was not cancelled by stopCh")
+			t.Fatal("Close hung — probe ctx was not cancelled")
 		}
 		_ = blocker // unused after Close, but harmless
 	})
@@ -414,7 +403,7 @@ func TestHealthAware_HTTPStatus5xxIsNetwork(t *testing.T) {
 			Host: "http://x", Protocol: "http", Method: "/x",
 			Err: &HTTPStatusError{Code: 503, Body: "service unavailable"},
 		})
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		assert.False(t, h.nodeHealthy(0))
 	})
 }
@@ -433,7 +422,7 @@ func TestHealthAware_HTTP4xxIsLogical(t *testing.T) {
 			Err: &HTTPStatusError{Code: 400, Body: "bad request"},
 		})
 		for range 5 {
-			_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+			_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		}
 		assert.True(t, h.nodeHealthy(0))
 	})
@@ -468,10 +457,10 @@ func TestHealthAware_NoFallbackTier_AllPrimaryDown(t *testing.T) {
 		})
 		h.nodes[0].setNextErr(grpcErr(codes.Unavailable))
 		h.nodes[1].setNextErr(grpcErr(codes.Unavailable))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 
-		_, err := h.transport.GetAccount(bgctx(), &core.Account{})
+		_, err := h.transport.GetAccount(t.Context(), &core.Account{})
 		assert.ErrorIs(t, err, ErrNoHealthyNodes)
 		assert.Equal(t, int64(-1), h.activeTier())
 	})
@@ -490,16 +479,15 @@ func TestHealthAware_AllTiersDown_FallbackProbedToo(t *testing.T) {
 		h.nodes[1].setNextErr(grpcErr(codes.Unavailable))
 
 		// Force everything unhealthy via live calls.
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{}) // hits tier 1 (only healthy left)
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{}) // hits tier 1 (only healthy left)
 		require.False(t, h.nodeHealthy(0))
 		require.False(t, h.nodeHealthy(1))
 
 		// Both unhealthy → both probed at UnhealthyInterval.
 		h.nodes[0].setProbeErr(grpcErr(codes.Unavailable))
 		h.nodes[1].setProbeErr(grpcErr(codes.Unavailable))
-		time.Sleep(11 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(11 * time.Second)
 
 		assert.GreaterOrEqual(t, h.nodes[0].probeCount.Load(), int64(1), "primary must be probed")
 		assert.GreaterOrEqual(t, h.nodes[1].probeCount.Load(), int64(1), "fallback must be probed too")
@@ -519,8 +507,7 @@ func TestHealthAware_InactiveTier_RareProbing(t *testing.T) {
 		h.nodes[1].setProbeErr(nil)
 
 		// 4 minutes: primary probed ~8 times, fallback 0 (< 5m).
-		time.Sleep(4 * time.Minute)
-		synctest.Wait()
+		synctest.Sleep(4 * time.Minute)
 
 		assert.GreaterOrEqual(t, h.nodes[0].probeCount.Load(), int64(7))
 		assert.LessOrEqual(t, h.nodes[0].probeCount.Load(), int64(9))
@@ -541,17 +528,15 @@ func TestHealthAware_TierShift_PromotesFallbackProbing(t *testing.T) {
 		h.nodes[1].setProbeErr(nil)
 
 		// Settle a moment without any probes to fallback (1 min < 10 min).
-		time.Sleep(time.Minute)
-		synctest.Wait()
+		synctest.Sleep(time.Minute)
 		require.Equal(t, int64(0), h.nodes[1].probeCount.Load())
 
 		// Knock primary out → activeTier shifts to 1 → fallback should now use HealthyInterval.
 		h.nodes[0].setNextErr(grpcErr(codes.Unavailable))
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		require.Equal(t, int64(1), h.activeTier())
 
-		time.Sleep(31 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(31 * time.Second)
 		assert.GreaterOrEqual(t, h.nodes[1].probeCount.Load(), int64(1),
 			"fallback should probe at HealthyInterval after tier-shift")
 	})
@@ -572,14 +557,13 @@ func TestHealthAware_TierShift_DemotesFallbackProbing(t *testing.T) {
 		h.nodes[1].setProbeErr(nil)
 
 		// Knock primary out.
-		_, _ = h.transport.GetAccount(bgctx(), &core.Account{})
+		_, _ = h.transport.GetAccount(t.Context(), &core.Account{})
 		require.Equal(t, int64(1), h.activeTier())
 
 		// Recover primary via probe.
 		h.nodes[0].setProbeErr(nil)
 		h.nodes[0].setNextErr(nil)
-		time.Sleep(6 * time.Second)
-		synctest.Wait()
+		synctest.Sleep(6 * time.Second)
 		require.True(t, h.nodeHealthy(0))
 		require.Equal(t, int64(0), h.activeTier())
 
@@ -587,8 +571,7 @@ func TestHealthAware_TierShift_DemotesFallbackProbing(t *testing.T) {
 
 		// 2 minutes with primary healthy → fallback in inactive tier, no extra probes
 		// (10m > 2m).
-		time.Sleep(2 * time.Minute)
-		synctest.Wait()
+		synctest.Sleep(2 * time.Minute)
 		assert.Equal(t, fallbackProbesAtShift, h.nodes[1].probeCount.Load(),
 			"fallback should NOT be probed while primary is the active tier")
 	})
@@ -632,4 +615,20 @@ func TestIsNetworkError_Misc(t *testing.T) {
 	assert.True(t, isNetworkError(io.ErrUnexpectedEOF))
 	assert.True(t, isNetworkError(net.ErrClosed))
 	assert.False(t, isNetworkError(errors.New("random")))
+}
+
+func TestHealthAwareConcurrentClose(t *testing.T) {
+	h := newHarness(t, []int{0, 1}, HealthConfig{Disabled: true})
+	want := errors.New("close failed")
+	h.nodes[0].closeErr = want
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			assert.ErrorIs(t, h.transport.Close(), want)
+		})
+	}
+	wg.Wait()
+	for _, n := range h.nodes {
+		require.Equal(t, int64(1), n.closeCount.Load())
+	}
 }

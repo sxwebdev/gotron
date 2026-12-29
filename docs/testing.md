@@ -70,7 +70,7 @@ func TestGetAccount_GRPC(t *testing.T) {
     c := newGRPCClient(t)
     defer c.Close()
 
-    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
     defer cancel()
 
     account, err := c.GetAccount(ctx, testAddress)
@@ -83,7 +83,7 @@ func TestGetAccount_HTTP(t *testing.T) {
     c := newHTTPClient(t)
     defer c.Close()
 
-    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
     defer cancel()
 
     account, err := c.GetAccount(ctx, testAddress)
@@ -167,14 +167,14 @@ func TestHealthAware_PrimaryFails_FailoverToTier1(t *testing.T) {
         h.nodes[1].setNextErr(grpcErr(codes.Unavailable))
 
         for i := 0; i < 4; i++ {
-            _, _ = h.transport.GetAccount(context.Background(), &core.Account{})
+            _, _ = h.transport.GetAccount(t.Context(), &core.Account{})
         }
         require.False(t, h.nodeHealthy(0))
         require.False(t, h.nodeHealthy(1))
         require.Equal(t, int64(1), h.activeTier())
 
         h.nodes[2].setNextErr(nil)
-        _, err := h.transport.GetAccount(context.Background(), &core.Account{})
+        _, err := h.transport.GetAccount(t.Context(), &core.Account{})
         require.NoError(t, err)
         require.Equal(t, int64(1), h.nodes[2].liveCallCount.Load())
     })
@@ -183,8 +183,8 @@ func TestHealthAware_PrimaryFails_FailoverToTier1(t *testing.T) {
 
 **Key idioms:**
 
-- After advancing virtual time with `time.Sleep(...)`, call `synctest.Wait()`
-  to let all goroutines reach a durably-blocked state before assertions.
+- Use `synctest.Sleep(...)` to advance virtual time and wait for goroutines to
+  reach a durably blocked state before assertions.
 - Set unrelated intervals to `time.Hour` so the test focuses on one timing
   axis (probe vs live, primary vs fallback).
 - Use `grpcErr(codes.Unavailable)` from `health_test.go` for network-level

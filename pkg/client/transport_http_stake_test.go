@@ -3,10 +3,10 @@ package client
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"io"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -38,9 +38,12 @@ func newStubTransportAtPath(t *testing.T, expectedPath string, status int, body 
 			http.NotFound(w, r)
 			return
 		}
-		raw, _ := io.ReadAll(r.Body)
 		lastReq = nil
-		_ = json.Unmarshal(raw, &lastReq)
+		if err := json.UnmarshalRead(r.Body, &lastReq); err != nil {
+			t.Errorf("decode request: %v", err)
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -310,4 +313,27 @@ func TestHTTPTxCreatingMethodsParseTopLevelTransaction(t *testing.T) {
 			require.Equal(t, hex.EncodeToString(sum[:]), hex.EncodeToString(tx.GetTxid()))
 		})
 	}
+}
+
+func TestHTTPTransactionID(t *testing.T) {
+	body := strings.Replace(liveFreezeResponse, `"txID"`, `"txid"`, 1)
+	tx, err := (&HTTPTransport{}).parseTxResponse("/wallet/freezebalancev2", []byte(body))
+	require.NoError(t, err)
+	raw, err := proto.Marshal(tx.GetTransaction().GetRawData())
+	require.NoError(t, err)
+	sum := sha256.Sum256(raw)
+	require.Equal(t, sum[:], tx.GetTxid())
+
+	missing := `{"raw_data_hex":"` + hex.EncodeToString(raw) + `"}`
+	tx, err = (&HTTPTransport{}).parseTxResponse("/wallet/freezebalancev2", []byte(missing))
+	require.NoError(t, err)
+	require.Equal(t, sum[:], tx.GetTxid())
+
+	// Protobuf drops an explicitly encoded zero expiration on re-marshalling.
+	_, err = (&HTTPTransport{}).parseTxResponse("/wallet/freezebalancev2", []byte(`{"raw_data_hex":"4000"}`))
+	require.ErrorIs(t, err, ErrInvalidTransaction)
+
+	bad := strings.Replace(body, hex.EncodeToString(sum[:]), strings.Repeat("0", 64), 1)
+	_, err = (&HTTPTransport{}).parseTxResponse("/wallet/freezebalancev2", []byte(bad))
+	require.ErrorIs(t, err, ErrInvalidTransaction)
 }

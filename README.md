@@ -120,8 +120,6 @@ if err != nil {
 }
 
 fmt.Printf("Address: %s\n", addr.Address)
-fmt.Printf("Private Key: %s\n", addr.PrivateKey)
-fmt.Printf("Mnemonic: %s\n", addr.Mnemonic)
 
 // Generate random address
 randomAddr, err := address.Generate()
@@ -167,7 +165,8 @@ if err != nil {
 }
 
 // Sign transaction
-err = tron.SignTransaction(tx.Transaction, signer.PrivateKeyECDSA)
+defer signer.PrivateKey.Zero()
+err = tron.SignTransaction(tx.Transaction, signer.PrivateKey)
 if err != nil {
   log.Fatal(err)
 }
@@ -225,8 +224,10 @@ if err != nil {
 }
 
 // Sign and broadcast...
-signer, _ := address.FromPrivateKey("your-hex-private-key")
-tron.SignTransaction(tx.Transaction, signer.PrivateKeyECDSA)
+signer, err := address.FromPrivateKey("your-hex-private-key")
+if err != nil { log.Fatal(err) }
+defer signer.PrivateKey.Zero()
+if err := tron.SignTransaction(tx.Transaction, signer.PrivateKey); err != nil { log.Fatal(err) }
 result, _ := tron.BroadcastTransaction(ctx, tx.Transaction)
 ```
 

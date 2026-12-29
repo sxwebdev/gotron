@@ -97,7 +97,7 @@ func TestTRC20ContractBalanceInvalidAddressError(t *testing.T) {
 	_, decodeErr := tronutils.DecodeCheck(bad)
 	require.Error(t, decodeErr)
 
-	_, err := c.TRC20ContractBalance(context.Background(), bad, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")
+	_, err := c.TRC20ContractBalance(t.Context(), bad, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")
 	require.Error(t, err)
 	require.ErrorContains(t, err, decodeErr.Error())
 }
@@ -116,7 +116,7 @@ func TestTRC20CallNilResultDoesNotPanic(t *testing.T) {
 		}
 	}()
 
-	res, err := c.TRC20Call(context.Background(), "", testAddr, trc20BalanceOf, true, 0)
+	res, err := c.TRC20Call(t.Context(), "", testAddr, trc20BalanceOf, true, 0)
 	require.NoError(t, err)
 	require.NotNil(t, res)
 }
@@ -130,7 +130,7 @@ func TestTRC20SendBuildsTransferData(t *testing.T) {
 		},
 	})
 
-	_, err := c.TRC20Send(context.Background(), testAddr, testAddr2, testAddr, mustTokenUnits(t, 1_000_000), 100*units.SunPerTRX)
+	_, err := c.TRC20Send(t.Context(), testAddr, testAddr2, testAddr, mustTokenUnits(t, 1_000_000), 100*units.SunPerTRX)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(data), 4+32+32)
 	require.Equal(t, "a9059cbb", hex.EncodeToString(data[:4]), "transfer selector")
@@ -146,7 +146,7 @@ func TestTRC20ApproveAllowsZeroFeeLimit(t *testing.T) {
 	})
 
 	// Approve permits feeLimit == 0 (unlike Send, which requires > 0).
-	_, err := c.TRC20Approve(context.Background(), testAddr, testAddr2, testAddr, mustTokenUnits(t, 1), 0)
+	_, err := c.TRC20Approve(t.Context(), testAddr, testAddr2, testAddr, mustTokenUnits(t, 1), 0)
 	require.NoError(t, err)
 	require.Equal(t, "095ea7b3", hex.EncodeToString(data[:4]), "approve selector")
 }
@@ -160,7 +160,7 @@ func TestTRC20TransferFromBuildsData(t *testing.T) {
 		},
 	})
 
-	_, err := c.TRC20TransferFrom(context.Background(), testAddr, testAddr2, testAddr, testAddr2, mustTokenUnits(t, 5), 1)
+	_, err := c.TRC20TransferFrom(t.Context(), testAddr, testAddr2, testAddr, testAddr2, mustTokenUnits(t, 5), 1)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(data), 4+32+32+32)
 	require.Equal(t, "23b872dd", hex.EncodeToString(data[:4]), "transferFrom selector")
@@ -168,7 +168,7 @@ func TestTRC20TransferFromBuildsData(t *testing.T) {
 
 func TestTRC20SendValidation(t *testing.T) {
 	c := &Client{}
-	ctx := context.Background()
+	ctx := t.Context()
 	const addr = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
 
 	tests := []struct {

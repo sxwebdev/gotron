@@ -396,8 +396,8 @@ func testLocalBroadcastRefused(t *testing.T, c *client.Client) {
 		t.Run(name, func(t *testing.T) {
 			ctx := localContext(t, 10*time.Second)
 			ret, err := c.BroadcastTransaction(ctx, tc.tx)
-			var be *client.BroadcastError
-			require.True(t, errors.As(err, &be), "want a BroadcastError, got %v", err)
+			be, ok := errors.AsType[*client.BroadcastError](err)
+			require.True(t, ok, "want a BroadcastError, got %v", err)
 			require.Equal(t, tc.code, be.Code, "message: %s", be.Message)
 			require.NotEmpty(t, be.Message)
 			require.False(t, ret.GetResult())

@@ -2,16 +2,15 @@
 package address
 
 import (
-	"crypto/ecdsa"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 
-	"github.com/decred/base58"
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/sxwebdev/go-bip39"
 	"github.com/sxwebdev/go-bip39/wordlists"
+	"github.com/sxwebdev/gotron/internal/keys"
+	"github.com/sxwebdev/gotron/pkg/tronutils"
 )
 
 const (
@@ -20,29 +19,24 @@ const (
 	tronCoinType   = 195
 	defaultAccount = 0
 	defaultChange  = 0
-
-	// Address constants
-	addressLength = 21
-	prefixByte    = 0x41 // Mainnet prefix
 )
 
 var (
 	// ErrInvalidMnemonic is returned when the mnemonic is invalid
 	ErrInvalidMnemonic = errors.New("invalid mnemonic")
 	// ErrInvalidPrivateKey is returned when the private key is invalid
-	ErrInvalidPrivateKey = errors.New("invalid private key")
+	ErrInvalidPrivateKey = keys.ErrInvalidPrivateKey
 	// ErrInvalidAddress is returned when the address is invalid
 	ErrInvalidAddress = errors.New("invalid address")
 )
 
-// Address represents a Tron address with its keys
+// Address owns a secp256k1 key pair. Call PrivateKey.Zero after the last
+// signature. JSON contains only the base58 address.
 type Address struct {
-	PrivateKeyECDSA *ecdsa.PrivateKey
-	PublicKeyECDSA  *ecdsa.PublicKey
-	PrivateKey      string
-	PublicKey       string
-	Address         string
-	Mnemonic        string
+	PrivateKey *secp256k1.PrivateKey `json:"-"`
+	PublicKey  *secp256k1.PublicKey  `json:"-"`
+	Address    string
+	Mnemonic   string `json:"-"`
 }
 
 // The English word list is fixed and the codec is safe for concurrent use.
@@ -78,150 +72,61 @@ func FromMnemonic(mnemonic, passphrase string, index uint32) (*Address, error) {
 
 // Generate creates a new random Tron address
 func Generate() (*Address, error) {
-	privateKey, err := crypto.GenerateKey()
+	privateKey, err := secp256k1.GeneratePrivateKey()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate private key: %w", err)
 	}
 
-	return fromECDSA(privateKey, "")
+	return fromKey(privateKey, "")
 }
 
 // FromPrivateKey imports an address from a hex-encoded private key
 func FromPrivateKey(privateKeyHex string) (*Address, error) {
-	if privateKeyHex == "" {
-		return nil, ErrInvalidPrivateKey
-	}
-
-	// Remove 0x prefix if present
-	if len(privateKeyHex) > 2 && privateKeyHex[:2] == "0x" {
-		privateKeyHex = privateKeyHex[2:]
-	}
-
-	pkBytes, err := hex.DecodeString(privateKeyHex)
+	privateKey, err := keys.ParseHex(privateKeyHex)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode private key: %w", err)
-	}
-	// ToECDSA copies the scalar into a big.Int, so this decode buffer is dead
-	// weight the moment it returns - and dead key material is what ends up in a
-	// core dump. It is the one copy on this path we can actually erase.
-	defer clear(pkBytes)
-
-	if len(pkBytes) != 32 {
-		return nil, fmt.Errorf("invalid private key length: expected 32 bytes, got %d", len(pkBytes))
+		return nil, err
 	}
 
-	privateKey, err := crypto.ToECDSA(pkBytes)
-	if err != nil {
-		return nil, fmt.Errorf("failed to convert to ECDSA: %w", err)
-	}
-
-	return fromECDSA(privateKey, "")
+	return fromKey(privateKey, "")
 }
 
-// fromECDSA creates an Address from an ECDSA private key
-func fromECDSA(privateKey *ecdsa.PrivateKey, mnemonic string) (*Address, error) {
-	if privateKey == nil {
+// The returned Address owns key. Its caller may zero the key after signing.
+func fromKey(key *secp256k1.PrivateKey, mnemonic string) (*Address, error) {
+	if key == nil || key.Key.IsZero() {
 		return nil, ErrInvalidPrivateKey
 	}
-
-	publicKey := privateKey.Public()
-	publicKeyECDSA, ok := publicKey.(*ecdsa.PublicKey)
-	if !ok {
-		return nil, errors.New("failed to cast public key to ECDSA")
-	}
-
-	privateKeyBytes := crypto.FromECDSA(privateKey)
-	privateKeyHex := hex.EncodeToString(privateKeyBytes)
-
-	// Use compressed public key format
-	publicKeyBytes := crypto.CompressPubkey(publicKeyECDSA)
-	publicKeyHex := hex.EncodeToString(publicKeyBytes)
-
-	// Generate Tron address
-	address := pubKeyToAddress(publicKeyECDSA)
-
+	pub := key.PubKey()
 	return &Address{
-		PrivateKeyECDSA: privateKey,
-		PublicKeyECDSA:  publicKeyECDSA,
-		PrivateKey:      privateKeyHex,
-		PublicKey:       publicKeyHex,
-		Address:         address,
-		Mnemonic:        mnemonic,
+		PrivateKey: key,
+		PublicKey:  pub,
+		Address:    tronutils.PubkeyToAddress(pub).String(),
+		Mnemonic:   mnemonic,
 	}, nil
 }
 
-// pubKeyToAddress converts a public key to a Tron address
-func pubKeyToAddress(publicKey *ecdsa.PublicKey) string {
-	if publicKey == nil {
+// PrivateKeyHex exports the private key as hex. The resulting string cannot
+// be wiped with PrivateKey.Zero. Prefer signing with the key directly.
+func (a *Address) PrivateKeyHex() string {
+	if a == nil || a.PrivateKey == nil || a.PrivateKey.Key.IsZero() {
 		return ""
 	}
+	raw := a.PrivateKey.Serialize()
+	defer clear(raw)
+	return hex.EncodeToString(raw)
+}
 
-	address := crypto.PubkeyToAddress(*publicKey)
-
-	addressTron := make([]byte, 0)
-	addressTron = append(addressTron, prefixByte)
-	addressTron = append(addressTron, address.Bytes()...)
-	return encodeCheck(addressTron)
+// PublicKeyHex returns the compressed public key as hex.
+func (a *Address) PublicKeyHex() string {
+	if a == nil || a.PublicKey == nil {
+		return ""
+	}
+	return hex.EncodeToString(a.PublicKey.SerializeCompressed())
 }
 
 // Validate checks if a Tron address is valid
 func Validate(address string) error {
-	if address == "" {
-		return ErrInvalidAddress
+	if _, err := tronutils.DecodeCheck(address); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidAddress, err)
 	}
-
-	decoded, err := decodeCheck(address)
-	if err != nil {
-		return fmt.Errorf("invalid address format: %w", err)
-	}
-
-	if len(decoded) != addressLength {
-		return fmt.Errorf("invalid address length: expected %d, got %d", addressLength, len(decoded))
-	}
-
-	if decoded[0] != prefixByte {
-		return fmt.Errorf("invalid address prefix: expected 0x%02x, got 0x%02x", prefixByte, decoded[0])
-	}
-
 	return nil
-}
-
-// encodeCheck encodes a byte slice to base58 with checksum
-func encodeCheck(input []byte) string {
-	hash := doubleSHA256(input)
-	checksum := hash[:4]
-	// Copy into a fresh slice: appending to input would corrupt the caller's
-	// backing array when it has spare capacity.
-	out := make([]byte, len(input)+4)
-	copy(out, input)
-	copy(out[len(input):], checksum)
-	return base58.Encode(out)
-}
-
-// decodeCheck decodes a base58 string and verifies checksum
-func decodeCheck(input string) ([]byte, error) {
-	decoded := base58.Decode(input)
-
-	if len(decoded) < 4 {
-		return nil, errors.New("invalid encoded data")
-	}
-
-	data := decoded[:len(decoded)-4]
-	checksum := decoded[len(decoded)-4:]
-
-	hash := doubleSHA256(data)
-	for i := range 4 {
-		if hash[i] != checksum[i] {
-			return nil, errors.New("checksum mismatch")
-		}
-	}
-
-	return data, nil
-}
-
-// doubleSHA256 performs SHA256 twice
-func doubleSHA256(data []byte) []byte {
-	hash1 := sha256.Sum256(data)
-	hash2 := sha256.Sum256(hash1[:])
-	return hash2[:]
 }

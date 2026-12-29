@@ -8,7 +8,6 @@ import (
 	"math/big"
 	"unicode/utf8"
 
-	"github.com/ethereum/go-ethereum/common"
 	"github.com/sxwebdev/gotron/pkg/tronutils"
 	"github.com/sxwebdev/gotron/pkg/units"
 	"github.com/sxwebdev/gotron/schema/pb/api"
@@ -239,9 +238,7 @@ func (c *Client) TRC20Send(ctx context.Context, from, to, contract string, amoun
 	if err != nil {
 		return nil, err
 	}
-	ab := common.LeftPadBytes(amount.TokenUnits().Bytes(), 32)
-	req := trc20TransferMethodSignature + "0000000000000000000000000000000000000000000000000000000000000000"[len(tronutils.BytesToHexString(addrB[:]))-4:] + tronutils.BytesToHexString(addrB[:])[4:]
-	req += common.Bytes2Hex(ab)
+	req := trc20TransferMethodSignature + trc20Arguments(amount, addrB)
 	return c.TRC20Call(ctx, from, contract, req, false, feeLimit)
 }
 
@@ -261,11 +258,7 @@ func (c *Client) TRC20TransferFrom(ctx context.Context, owner, from, to, contrac
 	if err != nil {
 		return nil, err
 	}
-	ab := common.LeftPadBytes(amount.TokenUnits().Bytes(), 32)
-	req := "0x23b872dd" +
-		"0000000000000000000000000000000000000000000000000000000000000000"[len(tronutils.BytesToHexString(addrA[:]))-4:] + tronutils.BytesToHexString(addrA[:])[4:] +
-		"0000000000000000000000000000000000000000000000000000000000000000"[len(tronutils.BytesToHexString(addrB[:]))-4:] + tronutils.BytesToHexString(addrB[:])[4:]
-	req += common.Bytes2Hex(ab)
+	req := Trc20TransferFromMethodSignature + trc20Arguments(amount, addrA, addrB)
 	return c.TRC20Call(ctx, owner, contract, req, false, feeLimit)
 }
 
@@ -295,8 +288,16 @@ func (c *Client) TRC20Approve(ctx context.Context, from, to, contract string, am
 	if err != nil {
 		return nil, err
 	}
-	ab := common.LeftPadBytes(amount.TokenUnits().Bytes(), 32)
-	req := trc20ApproveMethodSignature + "0000000000000000000000000000000000000000000000000000000000000000"[len(tronutils.BytesToHexString(addrB[:]))-4:] + tronutils.BytesToHexString(addrB[:])[4:]
-	req += common.Bytes2Hex(ab)
+	req := trc20ApproveMethodSignature + trc20Arguments(amount, addrB)
 	return c.TRC20Call(ctx, from, contract, req, false, feeLimit)
+}
+
+// trc20Arguments packs one or two checked Tron addresses followed by a uint256.
+func trc20Arguments(amount TokenAmount, addresses ...[]byte) string {
+	data := make([]byte, 32*(len(addresses)+1))
+	for i, addr := range addresses {
+		copy(data[32*i+12:], addr[1:])
+	}
+	amount.TokenUnits().FillBytes(data[32*len(addresses):])
+	return hex.EncodeToString(data)
 }

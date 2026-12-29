@@ -126,7 +126,7 @@ func TestGetPaddedParamErrors(t *testing.T) {
 }
 
 func TestGetPaddedParamIntegerSizes(t *testing.T) {
-	// String inputs route through convertToInt for every signed/unsigned width.
+	// String inputs work for each signed and unsigned width.
 	b, err := GetPaddedParam([]Param{
 		{"int8": "1"},
 		{"int16": "1"},
@@ -136,7 +136,7 @@ func TestGetPaddedParamIntegerSizes(t *testing.T) {
 		{"uint16": "1"},
 		{"uint32": "1"},
 		{"uint64": "1"},
-		{"int128": "1"}, // > 64 bits routes through the big.Int branch
+		{"int128": "1"},
 	})
 	require.NoError(t, err)
 	require.Len(t, b, 32*9)
@@ -176,7 +176,7 @@ func TestGetPaddedParamUintArrayHexElements(t *testing.T) {
 }
 
 // Regression: unparseable numeric strings must error, never silently encode 0
-// (small ints) or panic inside PackValues (big ints).
+// or panic during encoding.
 func TestConvertToIntRejectsBadInput(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -227,5 +227,26 @@ func TestFixedBytesAllSizes(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, b, 32) // fixed bytes pad to a single 32-byte word
 		})
+	}
+}
+
+func TestLoadFromJSONExactIntegers(t *testing.T) {
+	const maxUint256 = "115792089237316195423570985008687907853269984665640564039457584007913129639935"
+	params, err := LoadFromJSON(`[{"uint256":"` + maxUint256 + `"},{"int64[2]":["-9007199254740993","9007199254740993"]}]`)
+	require.NoError(t, err)
+	data, err := GetPaddedParam(params)
+	require.NoError(t, err)
+	require.Equal(t, strings.Repeat("ff", 32)+strings.Repeat("ff", 25)+"dfffffffffffff"+strings.Repeat("00", 25)+"20000000000001", hex.EncodeToString(data))
+
+	for _, input := range []string{
+		`[{"uint256":"1","uint256":"2"}]`,
+		`[{"uint256":` + maxUint256 + `}]`,
+		`[{"uint256[]":[9007199254740993]}]`,
+		`[{"uint256":1.1}]`,
+		`[{"uint256":1e4}]`,
+		`[{"uint256":` + strings.Repeat("9", 100) + `}]`,
+	} {
+		_, err := LoadFromJSON(input)
+		require.Error(t, err, "%s", input)
 	}
 }

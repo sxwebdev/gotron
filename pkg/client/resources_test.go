@@ -11,7 +11,7 @@ import (
 
 func TestDelegateResourceValidation(t *testing.T) {
 	c := newTestClient(&fakeTransport{})
-	ctx := context.Background()
+	ctx := t.Context()
 
 	tests := []struct {
 		name            string
@@ -43,7 +43,7 @@ func TestDelegateResourceSuccess(t *testing.T) {
 		},
 	})
 
-	_, err := c.DelegateResource(context.Background(), testAddr, testAddr2, ResourceTypeEnergy, 1_000_000, true, 100)
+	_, err := c.DelegateResource(t.Context(), testAddr, testAddr2, ResourceTypeEnergy, 1_000_000, true, 100)
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	require.Equal(t, core.ResourceCode_ENERGY, got.Resource)
@@ -55,7 +55,7 @@ func TestDelegateResourceSuccess(t *testing.T) {
 func TestReclaimResourceValidationAndSuccess(t *testing.T) {
 	t.Run("invalid balance", func(t *testing.T) {
 		c := newTestClient(&fakeTransport{})
-		_, err := c.ReclaimResource(context.Background(), testAddr, testAddr2, ResourceTypeBandwidth, 0)
+		_, err := c.ReclaimResource(t.Context(), testAddr, testAddr2, ResourceTypeBandwidth, 0)
 		require.Error(t, err)
 	})
 
@@ -67,7 +67,7 @@ func TestReclaimResourceValidationAndSuccess(t *testing.T) {
 				return okTx(), nil
 			},
 		})
-		_, err := c.ReclaimResource(context.Background(), testAddr, testAddr2, ResourceTypeBandwidth, 500)
+		_, err := c.ReclaimResource(t.Context(), testAddr, testAddr2, ResourceTypeBandwidth, 500)
 		require.NoError(t, err)
 		require.Equal(t, core.ResourceCode_BANDWIDTH, got.Resource)
 		require.Equal(t, int64(500), got.Balance)

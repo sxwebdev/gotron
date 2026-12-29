@@ -143,9 +143,8 @@ func TestHTTPRefusalIsNotAMissingTransaction(t *testing.T) {
 	require.NotErrorIs(t, err, ErrTransactionNotFound)
 }
 
-// encoding/json matches field names case-insensitively, so a body carrying a
-// key of its own spelled "error" - a gateway diagnostic alongside a valid
-// payload - must not be mistaken for the node's "Error".
+// A gateway's lowercase "error" alongside a valid payload is distinct
+// from the node's "Error".
 func TestHTTPRefusalCheckIsCaseSensitive(t *testing.T) {
 	tr := newRoutedTransport(t, map[string]string{
 		"/wallet/getReward": `{"error":"upstream note","reward":42}`,
@@ -205,4 +204,9 @@ func TestHTTPTransactionRefusalStaysTyped(t *testing.T) {
 	var refusal *ContractValidateError
 	require.ErrorAs(t, err, &refusal)
 	require.Contains(t, refusal.Message, "balance is not sufficient")
+}
+
+func TestHTTPRefusalEscapedKey(t *testing.T) {
+	require.ErrorIs(t, apiError([]byte(`{"\u0045rror":"refused"}`)), ErrNodeRefusedRequest)
+	require.ErrorIs(t, apiError([]byte(`{"Error":"refused","error":""}`)), ErrNodeRefusedRequest)
 }

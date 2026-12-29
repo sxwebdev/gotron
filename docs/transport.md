@@ -153,7 +153,7 @@ protojson, and the two disagree in ways protojson cannot be configured around:
 requested **without** `visible` (addresses in the request as hex `41…`) and decoded by
 `decodeTronJSON`, which walks the target message's protobuf **descriptor**: every field the schema
 marks as bytes is read as hex and nothing else is, maps are read from the key/value array, an `Any`
-is resolved through the registry, enums are read by name (or number), numbers stay `json.Number`.
+is resolved through the registry, enums are read by name (or number), numbers stay raw `jsontext.Value` literals until the field type is known.
 Keys the message lacks (`raw_data_hex`, `visible`, …) are skipped and `null` is "not set".
 
 It replaced a field-_name_ allow-list (`bytesFields` + `transformTronJSON` → protojson). A name does
@@ -202,14 +202,17 @@ is a statement about the request, not the node: health stays untouched.
 `doRequestRaw` is called by exactly three things: `fetch`, `doTxRequest` and `doTxRequestWrapped`.
 The two tx helpers read `"Error"` themselves to give it a `ContractValidateError`. **Anything else
 that calls `doRequestRaw` directly reintroduces the silently-empty-message bug.** `apiError` ignores
-a body that is not a JSON object and tests for the literal `"Error"` bytes before parsing.
+non-object responses. It checks for `"Error"` or a Unicode escape before parsing so that even
+`"\u0045rror"` is recognized. The lowercase `"error"` field used by gateways is distinct.
 
 **`doTxRequest` — transaction-creating endpoints.**
 `/wallet/createtransaction`, `/wallet/freezebalancev2` and friends return the transaction at the
 **top level** (`{"raw_data":…,"raw_data_hex":…,"txID":…}`) and report validation failures as **HTTP
 200 with an `Error` field**. `doTxRequest` rebuilds the transaction from `raw_data_hex` (so the
 request may keep `visible: true`) and turns `Error` into a **`ContractValidateError`** — the type
-the client also builds from gRPC's `Result.code`. `txID == sha256(raw_data_hex)`.
+the client also builds from gRPC's `Result.code`. The client verifies that the decoded
+message serializes to the original bytes and computes its ID as SHA-256 of those bytes.
+A supplied `txID` or `txid` must match.
 
 **`doTxRequestWrapped` — `/wallet/triggersmartcontract`** nests the transaction under
 `"transaction"` and reports the outcome in `"result"` (code + hex message), so it reuses
@@ -369,8 +372,8 @@ all per-node loops are pinged via `notifyCh` to recompute their probe
 interval — fallbacks promoted to active flip from `InactiveTierInterval` to
 `HealthyInterval` immediately, and back when the primary recovers.
 
-`Close()` closes `stopCh` (under a `sync.Once`), waits for every health-loop
-to exit, then closes every underlying transport.
+`Close()` cancels in-flight probes, waits for all health checks to exit,
+then closes each transport once. Concurrent calls return the same result.
 
 ---
 
