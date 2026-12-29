@@ -116,7 +116,8 @@ if err != nil { return err }
 
 signer, err := address.FromPrivateKey(privateKeyHex)
 if err != nil { return err }
-if err := c.SignTransaction(ext.Transaction, signer.PrivateKeyECDSA); err != nil { return err }
+defer signer.PrivateKey.Zero()
+if err := c.SignTransaction(ext.Transaction, signer.PrivateKey); err != nil { return err }
 
 if _, err := c.BroadcastTransaction(ctx, ext.Transaction); err != nil { return err }
 

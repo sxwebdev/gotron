@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -67,7 +68,7 @@ func TestGetDelegatedResourcesConvertsTheChainsForm(t *testing.T) {
 				get = c.GetDelegatedResourcesV2
 			}
 
-			got, err := get(context.Background(), testAddr)
+			got, err := get(t.Context(), testAddr)
 			require.NoError(t, err)
 			require.Len(t, got, 1)
 
@@ -103,7 +104,7 @@ func TestGetDelegatedResourcesSkipsEmptyRecords(t *testing.T) {
 		delegationRecord(t, 0, 7_000_000, 0, 0),
 	))
 
-	got, err := c.GetDelegatedResourcesV2(context.Background(), testAddr)
+	got, err := c.GetDelegatedResourcesV2(t.Context(), testAddr)
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 	require.Equal(t, SUN(5_000_000), got[0].Bandwidth)
@@ -119,7 +120,7 @@ func TestGetDelegatedResourcesMultipleRecordsPerAccount(t *testing.T) {
 		delegationRecord(t, 2_000_000, 0, 0, 0),
 	))
 
-	got, err := c.GetDelegatedResourcesV2(context.Background(), testAddr)
+	got, err := c.GetDelegatedResourcesV2(t.Context(), testAddr)
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 }
@@ -144,7 +145,7 @@ func TestGetDelegatedResourcesValidation(t *testing.T) {
 				},
 			})
 
-			_, err := c.GetDelegatedResourcesV2(context.Background(), tc.addr)
+			_, err := c.GetDelegatedResourcesV2(t.Context(), tc.addr)
 			require.ErrorIs(t, err, tc.wantErr)
 			require.False(t, called)
 		})
@@ -172,7 +173,7 @@ func TestGetDelegationsReceivedV2AsksEachLender(t *testing.T) {
 		},
 	})
 
-	got, err := c.GetDelegationsReceivedV2(context.Background(), testAddr2)
+	got, err := c.GetDelegationsReceivedV2(t.Context(), testAddr2)
 	require.NoError(t, err)
 	require.Len(t, asked, 1)
 	require.Equal(t, lender, asked[0].GetFromAddress())
@@ -201,7 +202,7 @@ func TestGetDelegationsReceivedV2Validation(t *testing.T) {
 				},
 			})
 
-			_, err := c.GetDelegationsReceivedV2(context.Background(), tc.addr)
+			_, err := c.GetDelegationsReceivedV2(t.Context(), tc.addr)
 			require.ErrorIs(t, err, tc.wantErr)
 			require.False(t, called)
 		})
@@ -218,7 +219,7 @@ func TestGetCanDelegatedMaxSize(t *testing.T) {
 			},
 		})
 
-		max, err := c.GetCanDelegatedMaxSize(context.Background(), testAddr, ResourceTypeEnergy)
+		max, err := c.GetCanDelegatedMaxSize(t.Context(), testAddr, ResourceTypeEnergy)
 		require.NoError(t, err)
 
 		// The answer is a staked TRX amount, so it reads as TRX rather than as
@@ -241,7 +242,7 @@ func TestGetCanDelegatedMaxSize(t *testing.T) {
 			},
 		})
 
-		max, err := c.GetCanDelegatedMaxSize(context.Background(), testAddr, ResourceTypeBandwidth)
+		max, err := c.GetCanDelegatedMaxSize(t.Context(), testAddr, ResourceTypeBandwidth)
 		require.NoError(t, err)
 		require.Equal(t, SUN(0), max)
 		require.Equal(t, int32(core.ResourceCode_BANDWIDTH), got.GetType())
@@ -270,7 +271,7 @@ func TestGetCanDelegatedMaxSize(t *testing.T) {
 					},
 				})
 
-				_, err := c.GetCanDelegatedMaxSize(context.Background(), tc.addr, tc.resource)
+				_, err := c.GetCanDelegatedMaxSize(t.Context(), tc.addr, tc.resource)
 				require.ErrorIs(t, err, tc.wantErr)
 				require.False(t, called)
 			})
@@ -327,7 +328,7 @@ func TestGetDelegationsReceivedV2GivesEachCallItsOwnDeadline(t *testing.T) {
 		require.True(t, ok, "the index call without a deadline of its own")
 		return index(ctx, addr)
 	}
-	got, err := newTestClient(ft).GetDelegationsReceivedV2(context.Background(), testAddr2, WithCallTimeout(perCall))
+	got, err := newTestClient(ft).GetDelegationsReceivedV2(t.Context(), testAddr2, WithCallTimeout(perCall))
 	require.NoError(t, err)
 	require.Len(t, got, 3)
 	for _, d := range deadlines {
@@ -337,27 +338,29 @@ func TestGetDelegationsReceivedV2GivesEachCallItsOwnDeadline(t *testing.T) {
 }
 
 func TestGetDelegationsReceivedV2ReadsLendersAtOnceInTheIndexOrder(t *testing.T) {
-	var running, most int
-	var mu sync.Mutex
-	ft, lenders := lendersFake(t, 12, func(context.Context, *api.DelegatedResourceMessage) (*api.DelegatedResourceList, error) {
-		mu.Lock()
-		running++
-		most = max(most, running)
-		mu.Unlock()
-		time.Sleep(20 * time.Millisecond)
-		mu.Lock()
-		running--
-		mu.Unlock()
-		return nil, nil
+	synctest.Test(t, func(t *testing.T) {
+		var running, most int
+		var mu sync.Mutex
+		ft, lenders := lendersFake(t, 12, func(context.Context, *api.DelegatedResourceMessage) (*api.DelegatedResourceList, error) {
+			mu.Lock()
+			running++
+			most = max(most, running)
+			mu.Unlock()
+			time.Sleep(20 * time.Millisecond)
+			mu.Lock()
+			running--
+			mu.Unlock()
+			return nil, nil
+		})
+		got, err := newTestClient(ft).GetDelegationsReceivedV2(t.Context(), testAddr2, WithConcurrency(4))
+		require.NoError(t, err)
+		require.Len(t, got, len(lenders))
+		for i, d := range got {
+			require.Equal(t, tronutils.EncodeCheck(lenders[i]), d.From, "result out of the index's order")
+		}
+		require.LessOrEqual(t, most, 4)
+		require.Greater(t, most, 1, "lenders read one after another")
 	})
-	got, err := newTestClient(ft).GetDelegationsReceivedV2(context.Background(), testAddr2, WithConcurrency(4))
-	require.NoError(t, err)
-	require.Len(t, got, len(lenders))
-	for i, d := range got {
-		require.Equal(t, tronutils.EncodeCheck(lenders[i]), d.From, "result out of the index's order")
-	}
-	require.LessOrEqual(t, most, 4)
-	require.Greater(t, most, 1, "lenders read one after another")
 }
 
 func TestGetDelegationsReceivedV2ReturnsTheCallThatFailed(t *testing.T) {
@@ -373,7 +376,7 @@ func TestGetDelegationsReceivedV2ReturnsTheCallThatFailed(t *testing.T) {
 		return nil, ctx.Err()
 	}
 	// Bounded, so a walk that does not cancel the rest fails rather than hangs.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	_, err := newTestClient(ft).GetDelegationsReceivedV2(ctx, testAddr2, WithConcurrency(len(lenders)))
 	require.ErrorIs(t, err, boom)

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	ethcrypto "github.com/ethereum/go-ethereum/crypto"
+	"github.com/sxwebdev/gotron/pkg/address"
 	"github.com/sxwebdev/gotron/pkg/crypto"
 )
 
@@ -24,7 +24,7 @@ func TestSignData(t *testing.T) {
 		{"empty key", "", crypto.ErrInvalidPrivateKey, true},
 		{"invalid hex", "zz", nil, true},
 		{"valid hex but wrong length", "abcd", nil, true},
-		{"zero key fails ToECDSA", strings.Repeat("0", 64), nil, true},
+		{"zero key", strings.Repeat("0", 64), nil, true},
 		{"valid", testPrivHex, nil, false},
 		{"valid with 0x prefix", "0x" + testPrivHex, nil, false},
 	}
@@ -59,6 +59,12 @@ func TestSignRecoverVerifyRoundTrip(t *testing.T) {
 		t.Fatalf("SignData() error = %v", err)
 	}
 
+	const golden = "82c83cfb5806a71f932053ea10f13e23be8a9e4237545007696092268b62c618" +
+		"594258b8234f621dec4cb937cfad9404a42f4215b6d56ba3a215b8f53e64ac9d00"
+	if hex.EncodeToString(sig) != golden {
+		t.Fatalf("signature changed: %x", sig)
+	}
+
 	hash := crypto.HashKeccak256(data)
 
 	pub, err := crypto.RecoverPublicKey(hash, sig)
@@ -67,16 +73,24 @@ func TestSignRecoverVerifyRoundTrip(t *testing.T) {
 	}
 
 	// Recovered key must equal the key derived from the signing private key.
-	priv, err := ethcrypto.HexToECDSA(testPrivHex)
+	priv, err := address.FromPrivateKey(testPrivHex)
 	if err != nil {
-		t.Fatalf("HexToECDSA() error = %v", err)
+		t.Fatalf("FromPrivateKey() error = %v", err)
 	}
-	if want, got := ethcrypto.FromECDSAPub(&priv.PublicKey), ethcrypto.FromECDSAPub(pub); !bytes.Equal(want, got) {
-		t.Fatalf("recovered pubkey mismatch:\nwant %x\ngot  %x", want, got)
+	if !priv.PublicKey.IsEqual(pub) {
+		t.Fatal("recovered public key mismatch")
 	}
-
 	if !crypto.VerifySignature(pub, hash, sig) {
 		t.Error("VerifySignature() = false, want true for a valid signature")
+	}
+
+	flipped := bytes.Clone(sig)
+	flipped[64] ^= 1
+	if crypto.VerifySignature(pub, hash, flipped) {
+		t.Fatal("accepted the wrong recovery ID")
+	}
+	if crypto.VerifySignature(nil, hash, sig) {
+		t.Fatal("accepted nil public key")
 	}
 
 	// Tampering with the signature must break verification.
@@ -88,11 +102,11 @@ func TestSignRecoverVerifyRoundTrip(t *testing.T) {
 }
 
 func TestVerifySignatureWrongLength(t *testing.T) {
-	priv, err := ethcrypto.HexToECDSA(testPrivHex)
+	priv, err := address.FromPrivateKey(testPrivHex)
 	if err != nil {
-		t.Fatalf("HexToECDSA() error = %v", err)
+		t.Fatalf("FromPrivateKey() error = %v", err)
 	}
-	if crypto.VerifySignature(&priv.PublicKey, make([]byte, 32), make([]byte, 10)) {
+	if crypto.VerifySignature(priv.PublicKey, make([]byte, 32), make([]byte, 10)) {
 		t.Error("VerifySignature() = true for a too-short signature, want false")
 	}
 }
@@ -106,12 +120,42 @@ func TestRecoverPublicKey(t *testing.T) {
 	})
 
 	t.Run("undecodable signature", func(t *testing.T) {
-		// Correct length (65) but cryptographically invalid: SigToPub must fail.
+		// Correct length (65) but cryptographically invalid: recovery must fail.
 		_, err := crypto.RecoverPublicKey(make([]byte, 32), make([]byte, 65))
 		if err == nil {
 			t.Error("expected error for an invalid 65-byte signature")
 		}
 	})
+}
+
+func TestRejectNonCanonicalSignature(t *testing.T) {
+	sig, err := crypto.SignData([]byte("hello tron"), testPrivHex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := crypto.HashKeccak256([]byte("hello tron"))
+	for _, tc := range []struct {
+		name  string
+		hash  []byte
+		v     byte
+		highS bool
+	}{
+		{"short hash", hash[:31], sig[64], false},
+		{"invalid recovery ID", hash, 27, false},
+		{"high S", hash, sig[64], true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			bad := bytes.Clone(sig)
+			bad[64] = tc.v
+			if tc.highS {
+				bad[32] = 0x90
+			}
+			if _, err := crypto.RecoverPublicKey(tc.hash, bad); !errors.Is(err, crypto.ErrInvalidSignature) {
+				t.Fatalf("got %v, want ErrInvalidSignature", err)
+			}
+		})
+	}
 }
 
 func TestHashSHA256(t *testing.T) {

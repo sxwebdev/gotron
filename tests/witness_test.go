@@ -39,7 +39,7 @@ func TestListWitnesses_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	list, err := c.ListWitnesses(ctx)
@@ -53,7 +53,7 @@ func TestListWitnesses_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	list, err := c.ListWitnesses(ctx)
@@ -67,7 +67,7 @@ func TestGetUnclaimedReward_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	reward, err := c.GetUnclaimedReward(ctx, stakedAddress)
@@ -81,7 +81,7 @@ func TestGetUnclaimedReward_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	reward, err := c.GetUnclaimedReward(ctx, stakedAddress)
@@ -95,7 +95,7 @@ func TestGetWitnessBrokerage_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	brokerage, err := c.GetWitnessBrokerage(ctx, stakedAddress)
@@ -110,7 +110,7 @@ func TestGetWitnessBrokerage_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	brokerage, err := c.GetWitnessBrokerage(ctx, stakedAddress)
@@ -126,7 +126,7 @@ func TestListWitnessesContainsKnownSR(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	list, err := c.ListWitnesses(ctx)

@@ -33,7 +33,7 @@ func TestTriggerContractNilResultDoesNotPanic(t *testing.T) {
 	}()
 
 	// feeLimit 0 so the FeeLimit/UpdateHash branch is skipped.
-	_, err := c.TriggerContract(context.Background(), testAddr, testAddr2, "name()", "", 0, 0, "", 0)
+	_, err := c.TriggerContract(t.Context(), testAddr, testAddr2, "name()", "", 0, 0, "", 0)
 	require.NoError(t, err)
 }
 
@@ -45,7 +45,7 @@ func TestTriggerContractResultCodeError(t *testing.T) {
 			}, nil
 		},
 	})
-	_, err := c.TriggerContract(context.Background(), testAddr, testAddr2, "name()", "", 0, 0, "", 0)
+	_, err := c.TriggerContract(t.Context(), testAddr, testAddr2, "name()", "", 0, 0, "", 0)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "reverted")
 }
@@ -67,7 +67,7 @@ func TestTriggerConstantContractDetectsRevert(t *testing.T) {
 		},
 	})
 
-	tx, err := c.TriggerConstantContract(context.Background(), &core.TriggerSmartContract{})
+	tx, err := c.TriggerConstantContract(t.Context(), &core.TriggerSmartContract{})
 	require.ErrorIs(t, err, ErrContractCallFailed)
 	require.ErrorContains(t, err, "REVERT opcode executed")
 
@@ -86,7 +86,7 @@ func TestTriggerConstantContractSurfacesValidationCode(t *testing.T) {
 		},
 	})
 
-	_, err := c.TriggerConstantContract(context.Background(), &core.TriggerSmartContract{})
+	_, err := c.TriggerConstantContract(t.Context(), &core.TriggerSmartContract{})
 	require.ErrorIs(t, err, ErrContractCallFailed)
 	require.ErrorContains(t, err, "CONTRACT_VALIDATE_ERROR")
 }
@@ -113,7 +113,7 @@ func TestTriggerConstantContractSuccess(t *testing.T) {
 				},
 			})
 
-			tx, err := c.TriggerConstantContract(context.Background(), &core.TriggerSmartContract{})
+			tx, err := c.TriggerConstantContract(t.Context(), &core.TriggerSmartContract{})
 			require.NoError(t, err)
 			require.Equal(t, int64(64285), tx.GetEnergyUsed())
 		})
@@ -125,13 +125,13 @@ func TestGetContract(t *testing.T) {
 		c := newTestClient(&fakeTransport{
 			getContract: func(context.Context, []byte) (*core.SmartContract, error) { return nil, nil },
 		})
-		_, err := c.GetContract(context.Background(), testAddr)
+		_, err := c.GetContract(t.Context(), testAddr)
 		require.ErrorContains(t, err, "contract not found")
 	})
 
 	t.Run("invalid address", func(t *testing.T) {
 		c := newTestClient(&fakeTransport{})
-		_, err := c.GetContract(context.Background(), "bad!")
+		_, err := c.GetContract(t.Context(), "bad!")
 		require.Error(t, err)
 	})
 }
@@ -143,7 +143,7 @@ func TestGetContractABI(t *testing.T) {
 				return &core.SmartContract{}, nil // Abi == nil
 			},
 		})
-		_, err := c.GetContractABI(context.Background(), testAddr)
+		_, err := c.GetContractABI(t.Context(), testAddr)
 		require.ErrorContains(t, err, "no ABI")
 	})
 
@@ -153,7 +153,7 @@ func TestGetContractABI(t *testing.T) {
 				return &core.SmartContract{Abi: &core.SmartContract_ABI{}}, nil
 			},
 		})
-		got, err := c.GetContractABI(context.Background(), testAddr)
+		got, err := c.GetContractABI(t.Context(), testAddr)
 		require.NoError(t, err)
 		require.NotNil(t, got)
 	})
@@ -241,7 +241,7 @@ func TestDeployContractValidation(t *testing.T) {
 			req := validDeploy()
 			tc.mutate(&req)
 
-			tx, err := c.DeployContract(context.Background(), req)
+			tx, err := c.DeployContract(t.Context(), req)
 			require.ErrorIs(t, err, tc.wantErr)
 			require.Nil(t, tx)
 			// A request the SDK can reject must not cost a round-trip.
@@ -283,7 +283,7 @@ func TestDeployContractBuildsTheContract(t *testing.T) {
 	req.ConsumeUserResourcePercent = 42
 	req.OriginEnergyLimit = 7_000_000
 
-	_, err = c.DeployContract(context.Background(), req)
+	_, err = c.DeployContract(t.Context(), req)
 	require.NoError(t, err)
 	require.NotNil(t, got)
 
@@ -318,7 +318,7 @@ func TestDeployContractAppendsConstructorParams(t *testing.T) {
 	req.Bytecode = "6080604052"
 	req.ConstructorParams = `[{"uint256":"1000000"},{"address":"` + testAddr2 + `"}]`
 
-	_, err := c.DeployContract(context.Background(), req)
+	_, err := c.DeployContract(t.Context(), req)
 	require.NoError(t, err)
 
 	code := got.GetNewContract().GetBytecode()
@@ -348,7 +348,7 @@ func TestDeployContractWithoutConstructorParamsLeavesBytecodeAlone(t *testing.T)
 		},
 	})
 
-	_, err := c.DeployContract(context.Background(), validDeploy())
+	_, err := c.DeployContract(t.Context(), validDeploy())
 	require.NoError(t, err)
 	require.Equal(t, []byte{0x60, 0x80, 0x60, 0x40, 0x52}, got.GetNewContract().GetBytecode())
 }
@@ -375,7 +375,7 @@ func TestDeployContractRejectsBadConstructorParams(t *testing.T) {
 			req := validDeploy()
 			req.ConstructorParams = tc.params
 
-			_, err := c.DeployContract(context.Background(), req)
+			_, err := c.DeployContract(t.Context(), req)
 			require.ErrorIs(t, err, ErrInvalidParams)
 			require.False(t, called, "a deployment with unencodable arguments was sent anyway")
 		})
@@ -406,7 +406,7 @@ func TestDeployContractRejectsWhatTheNodeRefused(t *testing.T) {
 				},
 			})
 
-			tx, err := c.DeployContract(context.Background(), validDeploy())
+			tx, err := c.DeployContract(t.Context(), validDeploy())
 			require.Error(t, err)
 			require.Nil(t, tx)
 		})
@@ -426,7 +426,7 @@ func TestDeployContractFeeLimit(t *testing.T) {
 		req := validDeploy()
 		req.FeeLimit = MustFromTRX(decimal.NewFromInt(1000))
 
-		tx, err := newClient().DeployContract(context.Background(), req)
+		tx, err := newClient().DeployContract(t.Context(), req)
 		require.NoError(t, err)
 		require.Equal(t, int64(1000)*1_000_000, tx.GetTransaction().GetRawData().GetFeeLimit())
 
@@ -440,7 +440,7 @@ func TestDeployContractFeeLimit(t *testing.T) {
 	})
 
 	t.Run("zero leaves it unset", func(t *testing.T) {
-		tx, err := newClient().DeployContract(context.Background(), validDeploy())
+		tx, err := newClient().DeployContract(t.Context(), validDeploy())
 		require.NoError(t, err)
 		require.Zero(t, tx.GetTransaction().GetRawData().GetFeeLimit())
 	})

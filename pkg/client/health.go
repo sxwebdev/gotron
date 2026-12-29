@@ -3,7 +3,8 @@ package client
 import (
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -60,9 +61,7 @@ type HealthAwareTransport struct {
 	// healthCheckLoop can read it without acquiring publishMu.
 	activeTier atomic.Int64
 
-	stopCh    chan struct{}
-	wg        sync.WaitGroup
-	closeOnce sync.Once
+	closeOnce func() error
 }
 
 // Compile-time interface check.
@@ -115,11 +114,7 @@ func NewHealthAwareTransport(
 	for _, s := range states {
 		tierMap[s.tier] = append(tierMap[s.tier], s)
 	}
-	keys := make([]int, 0, len(tierMap))
-	for k := range tierMap {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
+	keys := slices.Sorted(maps.Keys(tierMap))
 	tiers := make([][]*nodeState, len(keys))
 	for i, k := range keys {
 		tiers[i] = tierMap[k]
@@ -133,17 +128,28 @@ func NewHealthAwareTransport(
 		counters:   make([]atomic.Uint64, len(keys)),
 		metrics:    metrics,
 		blockchain: blockchain,
-		stopCh:     make(chan struct{}),
 	}
 	h.activeTier.Store(int64(keys[0])) // all healthy at start → lowest tier is active
 	h.publishPoolMetrics()
 
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
 	if !cfg.Disabled {
 		for _, s := range states {
-			h.wg.Add(1)
-			go h.healthCheckLoop(s)
+			wg.Go(func() { h.healthCheckLoop(ctx, s) })
 		}
 	}
+	h.closeOnce = sync.OnceValue(func() error {
+		cancel()
+		wg.Wait()
+		var lastErr error
+		for _, n := range states {
+			if err := n.transport.Close(); err != nil {
+				lastErr = err
+			}
+		}
+		return lastErr
+	})
 	return h, nil
 }
 
@@ -314,38 +320,25 @@ func (h *HealthAwareTransport) publishPoolMetricsLocked() {
 	h.metrics.SetPoolHealth(h.blockchain, total, healthy, total-healthy)
 }
 
-// healthCheckLoop is the per-node background probing goroutine. It exits when
-// stopCh is closed. Three wakeup sources:
-//   - stopCh: shutdown
-//   - notifyCh: active tier shifted, recompute interval without probing now
-//   - timer.C: time to probe
-func (h *HealthAwareTransport) healthCheckLoop(n *nodeState) {
-	defer h.wg.Done()
+// healthCheckLoop resets the probe interval on tier changes and exits on Close.
+func (h *HealthAwareTransport) healthCheckLoop(ctx context.Context, n *nodeState) {
 	timer := time.NewTimer(h.intervalFor(n))
 	defer timer.Stop()
 	for {
 		select {
-		case <-h.stopCh:
+		case <-ctx.Done():
 			return
 		case <-n.notifyCh:
-			if !timer.Stop() {
-				select {
-				case <-timer.C:
-				default:
-				}
-			}
 			timer.Reset(h.intervalFor(n))
 		case <-timer.C:
-			h.probeOnce(n)
+			h.probeOnce(ctx, n)
 			timer.Reset(h.intervalFor(n))
 		}
 	}
 }
 
-// probeOnce runs a single health-probe under ProbeTimeout, with a context that
-// is also cancelled when stopCh closes — so Close() never has to wait for an
-// in-flight probe to finish naturally.
-func (h *HealthAwareTransport) probeOnce(n *nodeState) {
+// Closing the transport also cancels any in-flight probe.
+func (h *HealthAwareTransport) probeOnce(ctx context.Context, n *nodeState) {
 	defer func() {
 		if r := recover(); r != nil {
 			h.cfg.Logger.Infof("gotron: health probe panic blockchain=%s address=%s panic=%v",
@@ -353,20 +346,8 @@ func (h *HealthAwareTransport) probeOnce(n *nodeState) {
 		}
 	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), h.cfg.ProbeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, h.cfg.ProbeTimeout)
 	defer cancel()
-
-	// Plumb stopCh into ctx without leaking a goroutine: the helper below
-	// exits as soon as the probe returns (defer close(done)) or stopCh closes.
-	done := make(chan struct{})
-	defer close(done)
-	go func() {
-		select {
-		case <-h.stopCh:
-			cancel()
-		case <-done:
-		}
-	}()
 
 	err := h.cfg.Probe(ctx, n.transport)
 	if err == nil {
@@ -408,17 +389,7 @@ func (h *HealthAwareTransport) logTransition(n *nodeState, to string, cause erro
 // Close stops the health-check loops, waits for them to exit, and closes every
 // underlying transport. Safe to call multiple times.
 func (h *HealthAwareTransport) Close() error {
-	h.closeOnce.Do(func() {
-		close(h.stopCh)
-	})
-	h.wg.Wait()
-	var lastErr error
-	for _, n := range h.nodes {
-		if err := n.transport.Close(); err != nil {
-			lastErr = err
-		}
-	}
-	return lastErr
+	return h.closeOnce()
 }
 
 // ===== Transport interface methods =====

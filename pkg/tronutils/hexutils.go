@@ -36,23 +36,15 @@ func HexStringToBytes(input string) ([]byte, error) {
 	return hex.DecodeString(input)
 }
 
-// ToHex returns the hex representation of b, prefixed with '0x'.
-// For empty slices, the return value is "0x0".
-//
-// Deprecated: use BytesToHexString instead.
-func ToHex(b []byte) string {
-	hex := Bytes2Hex(b)
-	if len(hex) == 0 {
-		hex = "0"
-	}
-	return "0x" + hex
-}
-
-// ToHexArray creates a array of hex-string based on []byte
+// ToHexArray encodes byte slices, preserving "0x0" for empty entries.
 func ToHexArray(b [][]byte) []string {
 	r := make([]string, len(b))
 	for i := range b {
-		r[i] = ToHex(b[i])
+		if len(b[i]) == 0 {
+			r[i] = "0x0"
+		} else {
+			r[i] = BytesToHexString(b[i])
+		}
 	}
 	return r
 }

@@ -116,7 +116,7 @@ type TokenAmount struct{ v *big.Int }
 //
 // It rejects negative values, which big.Int.Bytes would silently encode as a
 // large positive transfer, and amounts wider than an ABI uint256 word, which
-// common.LeftPadBytes would pass through unpadded and misalign the calldata.
+// cannot fit in a single calldata word.
 func FromTokenUnits(units *big.Int) (TokenAmount, error) {
 	if units == nil {
 		return TokenAmount{}, fmt.Errorf("%w: token amount is required", ErrInvalidAmount)

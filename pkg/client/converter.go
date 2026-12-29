@@ -64,10 +64,6 @@ func stakedShare(amount decimal.Decimal, weight, limit int64) SUN {
 	share.Mul(share, new(big.Rat).SetInt64(weight))
 	share.Mul(share, new(big.Rat).SetInt64(units.SunPerTRX))
 	share.Quo(share, new(big.Rat).SetInt64(limit))
-	// Ceiling of num/den (den > 0): floor division, then up one on a remainder.
-	q, m := new(big.Int).DivMod(share.Num(), share.Denom(), new(big.Int))
-	if m.Sign() != 0 {
-		q.Add(q, big.NewInt(1))
-	}
+	q, _ := new(big.Int).Divide(share.Num(), share.Denom(), nil, big.Ceil)
 	return units.CeilToSUN(decimal.NewFromBigInt(q, 0))
 }

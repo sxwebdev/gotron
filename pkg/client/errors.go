@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/sxwebdev/gotron/internal/keys"
 	"github.com/sxwebdev/gotron/pkg/units"
 	"github.com/sxwebdev/gotron/schema/pb/api"
 )
@@ -260,7 +261,7 @@ var (
 	// layer rejected the amount.
 	ErrInvalidAmount           = units.ErrInvalidAmount
 	ErrInvalidTransaction      = errors.New("invalid transaction")
-	ErrInvalidPrivateKey       = errors.New("invalid private key")
+	ErrInvalidPrivateKey       = keys.ErrInvalidPrivateKey
 	ErrTransactionNotFound     = errors.New("transaction not found")
 	ErrTransactionInfoNotFound = errors.New("transaction info not found")
 

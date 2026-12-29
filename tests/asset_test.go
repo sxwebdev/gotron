@@ -45,7 +45,7 @@ func TestGetAssetIssueById_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	asset, err := c.GetAssetIssueById(ctx, bttAssetID)
@@ -57,7 +57,7 @@ func TestGetAssetIssueById_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	asset, err := c.GetAssetIssueById(ctx, bttAssetID)
@@ -72,7 +72,7 @@ func TestGetAssetIssueListByName_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	assets, err := c.GetAssetIssueListByName(ctx, bttAssetName)
@@ -85,7 +85,7 @@ func TestGetAssetIssueListByName_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	assets, err := c.GetAssetIssueListByName(ctx, bttAssetName)
@@ -120,7 +120,7 @@ func TestGetAssetIssueListByNameUnknown_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	assets, err := c.GetAssetIssueListByName(ctx, unknownAssetName)
@@ -132,7 +132,7 @@ func TestGetAssetIssueListByNameUnknown_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	assets, err := c.GetAssetIssueListByName(ctx, unknownAssetName)

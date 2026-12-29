@@ -23,7 +23,7 @@ func TestRoundRobinDistribution(t *testing.T) {
 
 	rr := NewRoundRobinTransport(ts)
 	for range 9 {
-		if _, err := rr.GetChainParameters(context.Background()); err != nil {
+		if _, err := rr.GetChainParameters(t.Context()); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	}
@@ -49,7 +49,7 @@ func TestRoundRobinOrderAndWrap(t *testing.T) {
 
 	rr := NewRoundRobinTransport(ts)
 	for range 4 {
-		_, _ = rr.GetChainParameters(context.Background())
+		_, _ = rr.GetChainParameters(t.Context())
 	}
 
 	require.Equal(t, []int{0, 1, 2, 0}, order)

@@ -16,7 +16,7 @@ const testAddr2 = "TVCEYdpK6o8hBt71h82aUVbgfyyxJNMYfe"
 
 func TestCreateTransferTransactionValidation(t *testing.T) {
 	c := newTestClient(&fakeTransport{})
-	ctx := context.Background()
+	ctx := t.Context()
 
 	tests := []struct {
 		name     string
@@ -58,7 +58,7 @@ func TestCreateTransferTransactionPassesAmountThrough(t *testing.T) {
 	amount, err := units.FromTRX(decimal.RequireFromString("1.5"))
 	require.NoError(t, err)
 
-	_, err = c.CreateTransferTransaction(context.Background(), testAddr, testAddr2, amount)
+	_, err = c.CreateTransferTransaction(t.Context(), testAddr, testAddr2, amount)
 	require.NoError(t, err)
 
 	require.Equal(t, int64(1_500_000), gotAmount)
@@ -75,7 +75,7 @@ func TestCreateTransferTransactionEmptyResult(t *testing.T) {
 			return &api.TransactionExtention{}, nil // proto.Size == 0
 		},
 	})
-	_, err := c.CreateTransferTransaction(context.Background(), testAddr, testAddr2, 1)
+	_, err := c.CreateTransferTransaction(t.Context(), testAddr, testAddr2, 1)
 	require.ErrorIs(t, err, ErrInvalidTransaction)
 }
 
@@ -87,7 +87,7 @@ func TestCreateTransferTransactionResultCodeError(t *testing.T) {
 			}, nil
 		},
 	})
-	_, err := c.CreateTransferTransaction(context.Background(), testAddr, testAddr2, 1)
+	_, err := c.CreateTransferTransaction(t.Context(), testAddr, testAddr2, 1)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "validation failed")
 }

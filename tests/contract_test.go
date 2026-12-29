@@ -16,7 +16,7 @@ func TestTRC20GetName_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	name, err := c.TRC20GetName(ctx, usdtContract)
@@ -30,7 +30,7 @@ func TestTRC20GetName_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	name, err := c.TRC20GetName(ctx, usdtContract)
@@ -44,7 +44,7 @@ func TestTRC20GetSymbol_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	symbol, err := c.TRC20GetSymbol(ctx, usdtContract)
@@ -58,7 +58,7 @@ func TestTRC20GetSymbol_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	symbol, err := c.TRC20GetSymbol(ctx, usdtContract)
@@ -72,7 +72,7 @@ func TestTRC20GetDecimals_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	decimals, err := c.TRC20GetDecimals(ctx, usdtContract)
@@ -86,7 +86,7 @@ func TestTRC20GetDecimals_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	decimals, err := c.TRC20GetDecimals(ctx, usdtContract)
@@ -102,7 +102,7 @@ func TestGetContract_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	contract, err := c.GetContract(ctx, usdtContract)
@@ -117,7 +117,7 @@ func TestGetContract_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	contract, err := c.GetContract(ctx, usdtContract)
@@ -132,7 +132,7 @@ func TestGetContractABI_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	abi, err := c.GetContractABI(ctx, usdtContract)
@@ -146,7 +146,7 @@ func TestGetContractABI_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	abi, err := c.GetContractABI(ctx, usdtContract)
@@ -166,7 +166,7 @@ func TestTriggerConstantContractRevert_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	tx, err := c.TriggerConstantContractCustom(ctx, testAddress, usdtContract,
@@ -188,7 +188,7 @@ func TestTriggerConstantContractRevert_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	tx, err := c.TriggerConstantContractCustom(ctx, testAddress, usdtContract,
@@ -206,7 +206,7 @@ func TestTriggerConstantContractSuccess_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	tx, err := c.TriggerConstantContractCustom(ctx, testAddress, usdtContract,
@@ -219,7 +219,7 @@ func TestTriggerConstantContractSuccess_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	tx, err := c.TriggerConstantContractCustom(ctx, testAddress, usdtContract,
@@ -249,7 +249,7 @@ func deployEstimateRequest() client.DeployContractRequest {
 func assertDeployEstimate(t *testing.T, c *client.Client, label string) {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 
 	res, err := c.EstimateDeployContract(ctx, deployEstimateRequest())
@@ -294,7 +294,7 @@ func TestEstimateDeployContract_HTTP(t *testing.T) {
 func assertConstructorArgsArePriced(t *testing.T, c *client.Client, label string) {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 
 	plain, err := c.EstimateDeployContract(ctx, deployEstimateRequest())

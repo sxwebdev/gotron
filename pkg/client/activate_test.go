@@ -1,7 +1,6 @@
 package client_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -10,8 +9,7 @@ import (
 )
 
 func TestEstimateActivationFee(t *testing.T) {
-	c, err := initClient()
-	require.NoError(t, err)
+	c := initClient(t)
 
 	cases := []struct {
 		name             string
@@ -50,7 +48,7 @@ func TestEstimateActivationFee(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			res, err := c.EstimateActivationFee(context.Background(), tc.from, tc.to)
+			res, err := c.EstimateActivationFee(t.Context(), tc.from, tc.to)
 			require.NoError(t, err)
 			require.NotNil(t, res)
 
@@ -72,8 +70,7 @@ func TestEstimateActivationFee(t *testing.T) {
 }
 
 func TestEstimateSystemContractActivation(t *testing.T) {
-	c, err := initClient()
-	require.NoError(t, err)
+	c := initClient(t)
 
 	cases := []struct {
 		name             string
@@ -112,7 +109,7 @@ func TestEstimateSystemContractActivation(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			res, err := c.EstimateSystemContractActivation(context.Background(), tc.caller, tc.receiver)
+			res, err := c.EstimateSystemContractActivation(t.Context(), tc.caller, tc.receiver)
 			require.NoError(t, err)
 			require.NotNil(t, res)
 

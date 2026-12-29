@@ -69,9 +69,7 @@ func (r ResourceRates) StakeFor(resource ResourceType, resourceUnits int64) SUN 
 	}
 	n := new(big.Int).Mul(big.NewInt(resourceUnits), big.NewInt(units.SunPerTRX))
 	n.Mul(n, big.NewInt(weight))
-	d := big.NewInt(limit)
-	n.Add(n, new(big.Int).Sub(d, big.NewInt(1)))
-	n.Quo(n, d)
+	n.Divide(n, big.NewInt(limit), nil, big.Ceil)
 	if !n.IsInt64() {
 		return math.MaxInt64
 	}

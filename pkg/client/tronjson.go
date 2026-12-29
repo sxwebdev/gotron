@@ -1,11 +1,11 @@
 package client
 
 import (
-	"bytes"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
-	"math"
 	"strconv"
 
 	"github.com/sxwebdev/gotron/schema/pb/api"
@@ -52,17 +52,21 @@ func decodeTronJSON(body []byte, msg proto.Message) error {
 	return decodeTronMessage(v, msg.ProtoReflect())
 }
 
-// parseTronJSON parses a body into generic JSON values, keeping numbers as
-// json.Number: a balance above 2^53 SUN does not survive float64.
-func parseTronJSON(body []byte) (any, error) {
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.UseNumber()
+// Keep number literals intact until the protobuf descriptor chooses int32,
+// int64 or double. Decoding into any would otherwise round balances above 2^53.
+var tronNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec *jsontext.Decoder, dst *any) error {
+	if dec.PeekKind() == '0' {
+		*dst = jsontext.Value(nil)
+	}
+	// Let json/v2 populate the selected type and decode all other values.
+	return errors.ErrUnsupported
+}))
 
+func parseTronJSON(body []byte) (any, error) {
 	var v any
-	if err := dec.Decode(&v); err != nil {
+	if err := json.Unmarshal(body, &v, tronNumbers); err != nil {
 		return nil, fmt.Errorf("parse json: %w", err)
 	}
-
 	return v, nil
 }
 
@@ -282,7 +286,7 @@ func zeroTronJSON(fd protoreflect.FieldDescriptor) any {
 	case protoreflect.BoolKind:
 		return false
 	default:
-		return json.Number("0")
+		return jsontext.Value("0")
 	}
 }
 
@@ -371,9 +375,9 @@ func decodeTronScalar(v any, fd protoreflect.FieldDescriptor) (protoreflect.Valu
 				return protoreflect.Value{}, fmt.Errorf("unknown %s value %q", fd.Enum().FullName(), e)
 			}
 			return protoreflect.ValueOfEnum(protoreflect.EnumNumber(n)), nil
-		case json.Number:
-			n, err := e.Int64()
-			if err != nil || n < math.MinInt32 || n > math.MaxInt32 {
+		case jsontext.Value:
+			n, err := strconv.ParseInt(string(e), 10, 32)
+			if err != nil {
 				return protoreflect.Value{}, fmt.Errorf("enum %s out of range", e)
 			}
 			return protoreflect.ValueOfEnum(protoreflect.EnumNumber(n)), nil
@@ -394,8 +398,8 @@ func decodeTronScalar(v any, fd protoreflect.FieldDescriptor) (protoreflect.Valu
 		return protoreflect.ValueOfInt64(n), nil
 
 	case protoreflect.DoubleKind:
-		if n, ok := v.(json.Number); ok {
-			f, err := n.Float64()
+		if n, ok := v.(jsontext.Value); ok {
+			f, err := strconv.ParseFloat(string(n), 64)
 			if err != nil {
 				return protoreflect.Value{}, err
 			}
@@ -412,8 +416,8 @@ func decodeTronScalar(v any, fd protoreflect.FieldDescriptor) (protoreflect.Valu
 func tronInt(v any, bits int) (int64, error) {
 	var s string
 	switch n := v.(type) {
-	case json.Number:
-		s = n.String()
+	case jsontext.Value:
+		s = string(n)
 	case string:
 		s = n
 	default:

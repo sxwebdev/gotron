@@ -133,7 +133,7 @@ func TestBroadcastErrorSurvivesWrapping(t *testing.T) {
 
 	wrapped := fmt.Errorf("broadcast transaction: %w", &BroadcastError{Code: api.Return_TAPOS_ERROR})
 
-	var broadcastErr *BroadcastError
-	require.True(t, errors.As(wrapped, &broadcastErr))
+	broadcastErr, ok := errors.AsType[*BroadcastError](wrapped)
+	require.True(t, ok)
 	require.Equal(t, api.Return_TAPOS_ERROR, broadcastErr.Code)
 }

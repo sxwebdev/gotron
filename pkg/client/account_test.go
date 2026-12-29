@@ -14,13 +14,13 @@ const testAddr = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
 func TestGetAccount(t *testing.T) {
 	t.Run("empty address", func(t *testing.T) {
 		c := newTestClient(&fakeTransport{})
-		_, err := c.GetAccount(context.Background(), "")
+		_, err := c.GetAccount(t.Context(), "")
 		require.ErrorIs(t, err, ErrEmptyAddress)
 	})
 
 	t.Run("invalid address", func(t *testing.T) {
 		c := newTestClient(&fakeTransport{})
-		_, err := c.GetAccount(context.Background(), "not-base58!")
+		_, err := c.GetAccount(t.Context(), "not-base58!")
 		require.Error(t, err)
 	})
 
@@ -29,7 +29,7 @@ func TestGetAccount(t *testing.T) {
 		c := newTestClient(&fakeTransport{
 			getAccount: func(context.Context, *core.Account) (*core.Account, error) { return nil, boom },
 		})
-		_, err := c.GetAccount(context.Background(), testAddr)
+		_, err := c.GetAccount(t.Context(), testAddr)
 		require.ErrorIs(t, err, boom)
 	})
 
@@ -39,7 +39,7 @@ func TestGetAccount(t *testing.T) {
 				return &core.Account{Address: []byte{0x41, 0x00}}, nil
 			},
 		})
-		_, err := c.GetAccount(context.Background(), testAddr)
+		_, err := c.GetAccount(t.Context(), testAddr)
 		require.ErrorIs(t, err, ErrAccountNotFound)
 	})
 
@@ -49,7 +49,7 @@ func TestGetAccount(t *testing.T) {
 				return &core.Account{Address: a.Address, Balance: 5_000_000}, nil
 			},
 		})
-		acc, err := c.GetAccount(context.Background(), testAddr)
+		acc, err := c.GetAccount(t.Context(), testAddr)
 		require.NoError(t, err)
 		require.Equal(t, int64(5_000_000), acc.GetBalance())
 	})
@@ -67,7 +67,7 @@ func TestGetAccountNilResponseDoesNotPanic(t *testing.T) {
 		}
 	}()
 
-	_, err := c.GetAccount(context.Background(), testAddr)
+	_, err := c.GetAccount(t.Context(), testAddr)
 	require.Error(t, err, "nil account should be reported as an error, not a panic")
 }
 
@@ -77,7 +77,7 @@ func TestGetAccountBalance(t *testing.T) {
 			return &core.Account{Address: a.Address, Balance: 5_000_000}, nil
 		},
 	})
-	bal, err := c.GetAccountBalance(context.Background(), testAddr)
+	bal, err := c.GetAccountBalance(t.Context(), testAddr)
 	require.NoError(t, err)
 	require.Equal(t, SUN(5_000_000), bal)
 	require.Equal(t, "5", bal.TRX().String())
@@ -90,7 +90,7 @@ func TestIsAccountActivated(t *testing.T) {
 				return &core.Account{Address: a.Address}, nil
 			},
 		})
-		ok, err := c.IsAccountActivated(context.Background(), testAddr)
+		ok, err := c.IsAccountActivated(t.Context(), testAddr)
 		require.NoError(t, err)
 		require.True(t, ok)
 	})
@@ -101,7 +101,7 @@ func TestIsAccountActivated(t *testing.T) {
 				return &core.Account{Address: []byte{0x41}}, nil
 			},
 		})
-		ok, err := c.IsAccountActivated(context.Background(), testAddr)
+		ok, err := c.IsAccountActivated(t.Context(), testAddr)
 		require.NoError(t, err)
 		require.False(t, ok)
 	})
@@ -111,7 +111,7 @@ func TestIsAccountActivated(t *testing.T) {
 		c := newTestClient(&fakeTransport{
 			getAccount: func(context.Context, *core.Account) (*core.Account, error) { return nil, boom },
 		})
-		_, err := c.IsAccountActivated(context.Background(), testAddr)
+		_, err := c.IsAccountActivated(t.Context(), testAddr)
 		require.ErrorIs(t, err, boom)
 	})
 }

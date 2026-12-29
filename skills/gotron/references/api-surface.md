@@ -231,18 +231,15 @@ func (c *Client) GetTransactionByHash(ctx context.Context, hash string) (*core.T
 func (c *Client) GetTransactionInfoByHash(ctx context.Context, hash string) (*core.TransactionInfo, error)
 func (c *Client) GetTransactionExtensionByHash(ctx context.Context, hash string) (*api.TransactionExtention, *core.TransactionInfo, error)
 func (c *Client) BroadcastTransaction(ctx context.Context, tx *core.Transaction) (*api.Return, error)
-func (c *Client) SignTransaction(tx *core.Transaction, privateKey *ecdsa.PrivateKey) error
+func (c *Client) SignTransaction(tx *core.Transaction, privateKey *secp256k1.PrivateKey) error
 func (c *Client) SignTransactionRaw(tx *core.Transaction, privateKey []byte) error
 func ValidatePrivateKeyRaw(privateKey []byte) error
 func AddressFromPrivateKeyRaw(privateKey []byte) (string, error)
 ```
 
-The three `Raw` entry points take a 32-byte secp256k1 key instead of an
-`*ecdsa.PrivateKey`, whose `big.Int` cannot be zeroed through the standard
-library. They keep the secret in the caller's slice and in one wipeable
-`secp256k1.PrivateKey`, so the caller can `clear()` it when done. Prefer
-`SignTransactionRaw` over `SignTransaction` whenever the key's lifetime in
-memory matters.
+The three `Raw` entry points borrow 32-byte secp256k1 keys and wipe their temporary
+copy. Clear your own slice after use. With `SignTransaction`, pass `signer.PrivateKey`
+from `pkg/address` and call `signer.PrivateKey.Zero()` after the last signature.
 
 ```go
 func (c *Client) CreateTransferTransaction(ctx context.Context, from, to string, amount SUN) (*api.TransactionExtention, error)
@@ -939,9 +936,19 @@ func LoadFromJSON(jString string) ([]Param, error)
 func Pack(method string, param []Param) ([]byte, error)      // selector + arguments
 func GetPaddedParam(param []Param) ([]byte, error)           // arguments only, no selector
 func Signature(method string) []byte                         // first 4 bytes = the selector
-func GetParser(ABI *core.SmartContract_ABI, method string) (eABI.Arguments, error)       // outputs
-func GetInputsParser(ABI *core.SmartContract_ABI, method string) (eABI.Arguments, error) // inputs
+func GetParser(ABI *core.SmartContract_ABI, method string) (Arguments, error)       // outputs
+func GetInputsParser(ABI *core.SmartContract_ABI, method string) (Arguments, error) // inputs
+func (args Arguments) NonIndexed() Arguments
+func (args Arguments) Pack(values ...any) ([]byte, error)
+func (args Arguments) Unpack(data []byte) ([]any, error)
 ```
+
+`Arguments.Unpack` takes canonical ABI bytes without a method selector. Addresses decode to
+base58 strings, integers to `*big.Int`, arrays to `[]any`, and byte strings to `[]byte`.
+Event decoding skips indexed arguments, which are stored in log topics.
+Explicit `0x` byte strings are hex. Other byte strings are decoded as hex first, then Base64.
+Supported types are `address`, `bool`, `string`, `bytes`, `bytes1` through `bytes32`, explicitly
+sized signed and unsigned integers, and their fixed or dynamic arrays up to 16 dimensions.
 
 The `jsonString` every contract method takes is what `LoadFromJSON` parses:
 
@@ -950,9 +957,8 @@ The `jsonString` every contract method takes is what `LoadFromJSON` parses:
 ```
 
 Addresses go in base58 (`T…`) — they are decoded with `tronutils.DecodeCheck`, so a hex or bare
-address is an error. Integers go as **strings**: a JSON number is rejected outright with
-`invalid integer`, never silently rounded, because a `uint256` does not survive a float. Types
-wider than 64 bits also accept a `0x`-prefixed hex string. `method` is always the full signature
+address is an error. Use decimal strings or `0x`-prefixed hex strings for integers, including array
+elements. `LoadFromJSON` rejects unquoted JSON numbers before any floating-point conversion. `method` is always the full signature
 with types and no spaces: `"transfer(address,uint256)"`.
 
 `GetPaddedParam` is what `DeployContract` uses to encode `ConstructorParams` before appending them
@@ -966,14 +972,14 @@ to the bytecode; call it directly only if you are building a `CreateSmartContrac
 
 ```go
 type Address struct {
-    PrivateKeyECDSA *ecdsa.PrivateKey
-    PublicKeyECDSA  *ecdsa.PublicKey
-    PrivateKey      string   // hex-encoded
-    PublicKey       string   // hex-encoded (compressed)
+    PrivateKey *secp256k1.PrivateKey
+    PublicKey  *secp256k1.PublicKey
     Address         string   // base58 Tron address
     Mnemonic        string   // BIP39 mnemonic (if generated from mnemonic)
 }
 
+func (a *Address) PrivateKeyHex() string
+func (a *Address) PublicKeyHex() string // compressed
 func Generate() (*Address, error)
 func GenerateMnemonic(strength int) (string, error)
 func FromMnemonic(mnemonic, passphrase string, index uint32) (*Address, error)
@@ -1069,7 +1075,7 @@ func Base58ToAddress(s string) (Address, error)
 func Base64ToAddress(s string) (Address, error)
 func HexToAddress(s string) Address
 func BigToAddress(b *big.Int) Address
-func PubkeyToAddress(p ecdsa.PublicKey) Address
+func PubkeyToAddress(pub *secp256k1.PublicKey) Address
 ```
 
 **Hex utilities** (`hexutils.go`):
@@ -1077,7 +1083,6 @@ func PubkeyToAddress(p ecdsa.PublicKey) Address
 ```go
 func BytesToHexString(bytes []byte) string      // "0x..." prefixed
 func HexStringToBytes(input string) ([]byte, error)
-func ToHex(b []byte) string
 func ToHexArray(b [][]byte) []string
 func FromHex(s string) ([]byte, error)          // supports "0x" prefix
 func Has0xPrefix(str string) bool

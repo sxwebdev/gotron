@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	ethcrypto "github.com/ethereum/go-ethereum/crypto"
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/stretchr/testify/require"
 	"github.com/sxwebdev/gotron/pkg/address"
+	"github.com/sxwebdev/gotron/pkg/crypto"
+	"github.com/sxwebdev/gotron/pkg/tronutils"
 	"github.com/sxwebdev/gotron/schema/pb/api"
 	"github.com/sxwebdev/gotron/schema/pb/core"
 	"google.golang.org/protobuf/proto"
@@ -21,7 +23,7 @@ const testHash = "ababababababababababababababababababababababababababababababab
 func TestGetTransactionByHash(t *testing.T) {
 	t.Run("invalid hex", func(t *testing.T) {
 		c := newTestClient(&fakeTransport{})
-		_, err := c.GetTransactionByHash(context.Background(), "zz")
+		_, err := c.GetTransactionByHash(t.Context(), "zz")
 		require.Error(t, err)
 	})
 
@@ -29,7 +31,7 @@ func TestGetTransactionByHash(t *testing.T) {
 		c := newTestClient(&fakeTransport{
 			getTransactionById: func(context.Context, []byte) (*core.Transaction, error) { return nil, nil },
 		})
-		_, err := c.GetTransactionByHash(context.Background(), testHash)
+		_, err := c.GetTransactionByHash(t.Context(), testHash)
 		require.ErrorIs(t, err, ErrTransactionNotFound)
 	})
 
@@ -39,7 +41,7 @@ func TestGetTransactionByHash(t *testing.T) {
 				return &core.Transaction{RawData: &core.TransactionRaw{RefBlockBytes: []byte{0x01}}}, nil
 			},
 		})
-		tx, err := c.GetTransactionByHash(context.Background(), testHash)
+		tx, err := c.GetTransactionByHash(t.Context(), testHash)
 		require.NoError(t, err)
 		require.NotNil(t, tx)
 	})
@@ -56,7 +58,7 @@ func TestGetTransactionInfoByHash(t *testing.T) {
 				t.Fatalf("panicked on nil info: %v", r)
 			}
 		}()
-		_, err := c.GetTransactionInfoByHash(context.Background(), testHash)
+		_, err := c.GetTransactionInfoByHash(t.Context(), testHash)
 		require.ErrorIs(t, err, ErrTransactionInfoNotFound)
 	})
 
@@ -66,7 +68,7 @@ func TestGetTransactionInfoByHash(t *testing.T) {
 				return &core.TransactionInfo{Id: []byte{0x99}}, nil
 			},
 		})
-		_, err := c.GetTransactionInfoByHash(context.Background(), testHash)
+		_, err := c.GetTransactionInfoByHash(t.Context(), testHash)
 		require.ErrorIs(t, err, ErrTransactionInfoNotFound)
 	})
 
@@ -76,7 +78,7 @@ func TestGetTransactionInfoByHash(t *testing.T) {
 				return &core.TransactionInfo{Id: id}, nil
 			},
 		})
-		txi, err := c.GetTransactionInfoByHash(context.Background(), testHash)
+		txi, err := c.GetTransactionInfoByHash(t.Context(), testHash)
 		require.NoError(t, err)
 		require.NotNil(t, txi)
 	})
@@ -89,7 +91,7 @@ func TestBroadcastTransaction(t *testing.T) {
 				return &api.Return{Result: false, Message: []byte("rejected")}, nil
 			},
 		})
-		_, err := c.BroadcastTransaction(context.Background(), &core.Transaction{})
+		_, err := c.BroadcastTransaction(t.Context(), &core.Transaction{})
 		require.ErrorContains(t, err, "rejected")
 	})
 
@@ -99,7 +101,7 @@ func TestBroadcastTransaction(t *testing.T) {
 				return &api.Return{Result: true, Code: api.Return_TAPOS_ERROR, Message: []byte("tapos")}, nil
 			},
 		})
-		_, err := c.BroadcastTransaction(context.Background(), &core.Transaction{})
+		_, err := c.BroadcastTransaction(t.Context(), &core.Transaction{})
 		require.ErrorContains(t, err, "tapos")
 	})
 
@@ -109,7 +111,7 @@ func TestBroadcastTransaction(t *testing.T) {
 				return &api.Return{Result: true, Code: api.Return_SUCCESS}, nil
 			},
 		})
-		res, err := c.BroadcastTransaction(context.Background(), &core.Transaction{})
+		res, err := c.BroadcastTransaction(t.Context(), &core.Transaction{})
 		require.NoError(t, err)
 		require.True(t, res.GetResult())
 	})
@@ -122,13 +124,26 @@ func TestSignTransaction(t *testing.T) {
 		require.Error(t, c.SignTransaction(nil, nil))
 	})
 
+	t.Run("invalid keys leave the transaction unchanged", func(t *testing.T) {
+		tx := &core.Transaction{Signature: [][]byte{{42}}}
+		for _, key := range []*secp256k1.PrivateKey{nil, {}} {
+			require.ErrorIs(t, c.SignTransaction(tx, key), ErrInvalidPrivateKey)
+			require.Equal(t, [][]byte{{42}}, tx.Signature)
+		}
+	})
+
 	t.Run("appends signature", func(t *testing.T) {
-		priv, err := ethcrypto.HexToECDSA(strings.Repeat("0", 63) + "1")
+		account, err := address.FromPrivateKey(strings.Repeat("0", 63) + "1")
 		require.NoError(t, err)
 		tx := &core.Transaction{RawData: &core.TransactionRaw{RefBlockBytes: []byte{0x01}}}
-		require.NoError(t, c.SignTransaction(tx, priv))
+		require.NoError(t, c.SignTransaction(tx, account.PrivateKey))
 		require.Len(t, tx.Signature, 1)
 		require.Len(t, tx.Signature[0], 65)
+		require.NoError(t, c.SignTransaction(tx, account.PrivateKey))
+		require.Equal(t, tx.Signature[0], tx.Signature[1])
+		account.PrivateKey.Zero()
+		require.ErrorIs(t, c.SignTransaction(tx, account.PrivateKey), ErrInvalidPrivateKey)
+		require.Len(t, tx.Signature, 2)
 	})
 }
 
@@ -136,12 +151,13 @@ func TestSignTransaction(t *testing.T) {
 // compact signature and the mod-N handling are exactly what a mid-range key
 // would not exercise.
 var signingKeys = []struct {
-	name string
-	hex  string
+	name      string
+	hex       string
+	signature string
 }{
-	{"smallest valid scalar", strings.Repeat("0", 63) + "1"},
-	{"arbitrary key", "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318"},
-	{"largest valid scalar", "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd036413f"},
+	{"smallest valid scalar", strings.Repeat("0", 63) + "1", "c6f52d6d185fee48f044e2d266cc3c3ebcadd4cd66a42780f91a6d9b94c1b0e31406b8df543fb237f2b7ed7de161a0c4c50396b5923bdbc8bf9c8513e8f02e9300"},
+	{"arbitrary key", "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318", "348be5c4f545ef3c637b60f64ba17bed3f28f7e70b6327ac84459e33241d2aab49827333d2c93c12a16d0099a84d8c44b1175b0df8c5fc5f3be0513608b7a91801"},
+	{"largest valid scalar", "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd036413f", "da83134702d98e0139897c9795845497afbbdbf7c2c4f5af1d8197ca5a849bff1f1180e371bbb54d0fbb198e2f537ec413690896325899a525552e935862e5d200"},
 }
 
 func TestSignTransactionRawMatchesSignTransaction(t *testing.T) {
@@ -153,17 +169,16 @@ func TestSignTransactionRawMatchesSignTransaction(t *testing.T) {
 
 			raw, err := hex.DecodeString(k.hex)
 			require.NoError(t, err)
-			priv, err := ethcrypto.HexToECDSA(k.hex)
+			account, err := address.FromPrivateKey(k.hex)
 			require.NoError(t, err)
 
-			// Both signers must produce the same bytes for the same input, or
-			// SignTransactionRaw is not a drop-in replacement. Deterministic
-			// because both nonces come from RFC 6979.
+			// Compare both entry points with signatures from the previous implementation.
 			want := &core.Transaction{RawData: &core.TransactionRaw{RefBlockBytes: []byte{0x01}, Expiration: 42}}
 			got := &core.Transaction{RawData: &core.TransactionRaw{RefBlockBytes: []byte{0x01}, Expiration: 42}}
-			require.NoError(t, c.SignTransaction(want, priv))
+			require.NoError(t, c.SignTransaction(want, account.PrivateKey))
 			require.NoError(t, c.SignTransactionRaw(got, raw))
 			require.Equal(t, want.GetSignature(), got.GetSignature())
+			require.Equal(t, k.signature, hex.EncodeToString(got.Signature[0]))
 		})
 	}
 }
@@ -177,7 +192,7 @@ func TestSignTransactionRawRecoversSignerKey(t *testing.T) {
 
 			raw, err := hex.DecodeString(k.hex)
 			require.NoError(t, err)
-			priv, err := ethcrypto.HexToECDSA(k.hex)
+			account, err := address.FromPrivateKey(k.hex)
 			require.NoError(t, err)
 
 			tx := &core.Transaction{RawData: &core.TransactionRaw{RefBlockBytes: []byte{0x07}}}
@@ -191,9 +206,9 @@ func TestSignTransactionRawRecoversSignerKey(t *testing.T) {
 			rawData, err := proto.Marshal(tx.GetRawData())
 			require.NoError(t, err)
 			hash := sha256.Sum256(rawData)
-			pub, err := ethcrypto.SigToPub(hash[:], tx.GetSignature()[0])
+			pub, err := crypto.RecoverPublicKey(hash[:], tx.GetSignature()[0])
 			require.NoError(t, err)
-			require.Equal(t, ethcrypto.PubkeyToAddress(priv.PublicKey), ethcrypto.PubkeyToAddress(*pub))
+			require.Equal(t, account.Address, tronutils.PubkeyToAddress(pub).String())
 		})
 	}
 }
@@ -280,8 +295,8 @@ func TestAddressFromPrivateKeyRaw(t *testing.T) {
 
 	generated, err := address.Generate()
 	require.NoError(t, err)
-	raw, err := hex.DecodeString(generated.PrivateKey)
-	require.NoError(t, err)
+	raw := generated.PrivateKey.Serialize()
+	defer clear(raw)
 	wantRaw := slices.Clone(raw)
 
 	got, err := AddressFromPrivateKeyRaw(raw)

@@ -34,9 +34,8 @@ make localnet-up     # start a single-witness java-tron, wait for blocks
 make test-local      # GOTRON_LOCAL_NODE=1 go test -race ./tests/ -run Local -v
 make localnet-down   # remove it (the chain starts from genesis next time)
 
-# Regenerate protobuf / ABI (rarely needed; require buf + abigen installed via `make install-dev-tools`)
+# Regenerate protobuf (requires buf)
 make genproto
-make genabi
 ```
 
 **CI** (`.github/workflows/ci.yml`) runs build, vet, and `go test -race` with coverage **only on the

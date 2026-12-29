@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/sxwebdev/gotron/pkg/client"
+	"github.com/sxwebdev/gotron/pkg/tronutils"
 	"github.com/sxwebdev/gotron/schema/pb/core"
 )
 
@@ -15,7 +16,7 @@ func TestGetAccount_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	account, err := c.GetAccount(ctx, testAddress)
@@ -29,7 +30,7 @@ func TestGetAccount_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	account, err := c.GetAccount(ctx, testAddress)
@@ -94,8 +95,27 @@ func testUpdateAccountPermissions(t *testing.T, c *client.Client) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	account, err := c.GetAccount(ctx, witnessAddress)
+	// The node checks the fee even when only building an unsigned transaction.
+	// A fixed witness may withdraw its balance at any time.
+	fee, err := c.ChainParam(ctx, "getUpdateAccountPermissionFee")
 	require.NoError(t, err)
+	list, err := c.ListWitnesses(ctx)
+	require.NoError(t, err)
+	var account *core.Account
+	for _, w := range list.GetWitnesses() {
+		if !w.GetIsJobs() {
+			continue
+		}
+		candidate, err := c.GetAccount(ctx, tronutils.EncodeCheck(w.GetAddress()))
+		require.NoError(t, err)
+		// Witnesses with default permissions have no stored owner permission
+		// to copy into the update.
+		if candidate.GetBalance() >= fee.GetValue() && candidate.GetOwnerPermission() != nil {
+			account = candidate
+			break
+		}
+	}
+	require.NotNil(t, account, "no active witness with stored permissions and funds for the update fee")
 	// is_witness is what java-tron consults to allow a witness permission at
 	// all, and the HTTP account parser used to drop it while gRPC kept it.
 	require.True(t, account.GetIsWitness())
@@ -104,7 +124,7 @@ func testUpdateAccountPermissions(t *testing.T, c *client.Client) {
 	require.NotEmpty(t, account.GetActivePermission())
 
 	tx, err := c.UpdateAccountPermissions(ctx, client.AccountPermissionUpdateRequest{
-		Account: witnessAddress,
+		Account: tronutils.EncodeCheck(account.GetAddress()),
 		Owner:   account.GetOwnerPermission(),
 		Witness: account.GetWitnessPermission(),
 		Actives: account.GetActivePermission(),
@@ -117,7 +137,7 @@ func TestGetAccountBalance_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	balance, err := c.GetAccountBalance(ctx, testAddress)
@@ -131,7 +151,7 @@ func TestGetAccountBalance_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	balance, err := c.GetAccountBalance(ctx, testAddress)
@@ -145,7 +165,7 @@ func TestGetAccountResource_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	resources, err := c.GetAccountResource(ctx, testAddress)
@@ -159,7 +179,7 @@ func TestGetAccountResource_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	resources, err := c.GetAccountResource(ctx, testAddress)
@@ -173,7 +193,7 @@ func TestIsAccountActivated_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	isActivated, err := c.IsAccountActivated(ctx, testAddress)
@@ -187,7 +207,7 @@ func TestIsAccountActivated_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	isActivated, err := c.IsAccountActivated(ctx, testAddress)
@@ -201,7 +221,7 @@ func TestGetChainParameters_GRPC(t *testing.T) {
 	c := newGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	params, err := c.ChainParams(ctx)
@@ -216,7 +236,7 @@ func TestGetChainParameters_HTTP(t *testing.T) {
 	c := newHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	params, err := c.ChainParams(ctx)

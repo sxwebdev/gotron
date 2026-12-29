@@ -23,7 +23,7 @@ func TestEstimateEnergyNilResultDoesNotPanic(t *testing.T) {
 		}
 	}()
 
-	res, err := c.EstimateEnergy(context.Background(), testAddr, testAddr2, "name()", "", 0, "", 0)
+	res, err := c.EstimateEnergy(t.Context(), testAddr, testAddr2, "name()", "", 0, "", 0)
 	require.NoError(t, err)
 	require.NotNil(t, res)
 }
@@ -36,7 +36,7 @@ func TestEstimateEnergyResultCodeError(t *testing.T) {
 			}, nil
 		},
 	})
-	_, err := c.EstimateEnergy(context.Background(), testAddr, testAddr2, "name()", "", 0, "", 0)
+	_, err := c.EstimateEnergy(t.Context(), testAddr, testAddr2, "name()", "", 0, "", 0)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "bad call")
 }

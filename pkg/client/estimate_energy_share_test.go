@@ -238,7 +238,7 @@ func TestEstimateTRC20TransferCreditsTheContractsEnergy(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := subsidyFake(t, tc.owner, tc.percent, tc.originLimit, tc.originEnergy)
 
-			res, err := c.EstimateTRC20Transfer(context.Background(), testAddr2, testAddr, testAddr, amount)
+			res, err := c.EstimateTRC20Transfer(t.Context(), testAddr2, testAddr, testAddr, amount)
 			require.NoError(t, err)
 
 			// Usage.Energy stays the call's total, matching the receipt's
@@ -272,7 +272,7 @@ func TestEstimateTRXTransferHasNoContractEnergy(t *testing.T) {
 		},
 	})
 
-	res, err := c.EstimateTRXTransfer(context.Background(), testAddr2, testAddr, SUN(1_000_000))
+	res, err := c.EstimateTRXTransfer(t.Context(), testAddr2, testAddr, SUN(1_000_000))
 	require.NoError(t, err)
 	require.True(t, res.Usage.ContractEnergy.IsZero())
 	require.True(t, res.Usage.SenderEnergy().IsZero())

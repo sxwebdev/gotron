@@ -16,7 +16,6 @@ package tests
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"encoding/hex"
 	"errors"
 	"os"
@@ -24,9 +23,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
+	"github.com/sxwebdev/gotron/pkg/address"
 	"github.com/sxwebdev/gotron/pkg/client"
 	"github.com/sxwebdev/gotron/pkg/client/abi"
 	"github.com/sxwebdev/gotron/schema/pb/api"
@@ -125,23 +125,21 @@ func localContext(t *testing.T, d time.Duration) context.Context {
 // localAccount is a key the tests can sign with.
 type localAccount struct {
 	Address string
-	Key     *ecdsa.PrivateKey
+	Key     *secp256k1.PrivateKey
 }
 
 func localWitness(t *testing.T) localAccount {
 	t.Helper()
-	key, err := crypto.HexToECDSA(localWitnessKey)
+	key, err := address.FromPrivateKey(localWitnessKey)
 	require.NoError(t, err)
-	return localAccount{Address: localWitnessAddress, Key: key}
+	return localAccount{Address: localWitnessAddress, Key: key.PrivateKey}
 }
 
 func newLocalKey(t *testing.T) localAccount {
 	t.Helper()
-	key, err := crypto.GenerateKey()
+	key, err := address.Generate()
 	require.NoError(t, err)
-	address, err := client.AddressFromPrivateKeyRaw(crypto.FromECDSA(key))
-	require.NoError(t, err)
-	return localAccount{Address: address, Key: key}
+	return localAccount{Address: key.Address, Key: key.PrivateKey}
 }
 
 func trx(n int64) client.SUN {

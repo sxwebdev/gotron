@@ -3,8 +3,10 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -112,13 +114,10 @@ func (t *HTTPTransport) wrapErr(method string, err error) error {
 // A body that is not a JSON object - an array, a bare number - carries no such
 // field and is left to the caller's own decoding.
 //
-// The substring test is not just a fast path for the block bodies this runs on,
-// where a full parse would be the third one of the same megabyte: encoding/json
-// matches field names case-insensitively, so without it a gateway that added a
-// lowercase "error" key of its own alongside a valid payload would fail every
-// read.
+// Skip the extra decode for large block responses. JSON v2 matches
+// "Error" exactly, leaving lowercase gateway diagnostics alone.
 func apiError(body []byte) error {
-	if !bytes.Contains(body, []byte(`"Error"`)) {
+	if !bytes.Contains(body, []byte(`"Error"`)) && !bytes.Contains(body, []byte(`\u`)) {
 		return nil
 	}
 
@@ -151,7 +150,7 @@ func (t *HTTPTransport) fetch(ctx context.Context, endpoint string, body any) ([
 	return respBody, nil
 }
 
-// fetchJSON decodes an answer with encoding/json, for the few endpoints whose
+// fetchJSON decodes an answer with encoding/json/v2, for the few endpoints whose
 // answer is not a protobuf message at all (getReward, getBrokerage,
 // broadcasthex).
 func (t *HTTPTransport) fetchJSON(ctx context.Context, endpoint string, body, result any) error {
@@ -221,7 +220,7 @@ func (t *HTTPTransport) doTxRequestWrapped(ctx context.Context, endpoint string,
 			Code    string `json:"code"`
 			Message string `json:"message"`
 		} `json:"result"`
-		Transaction json.RawMessage `json:"transaction"`
+		Transaction jsontext.Value `json:"transaction"`
 	}
 	if err := json.Unmarshal(respBody, &resp); err != nil {
 		return nil, t.wrapErr(endpoint, fmt.Errorf("unmarshal response: %w (body: %s)", err, string(respBody)))
@@ -251,7 +250,7 @@ func (t *HTTPTransport) doTxRequestWrapped(ctx context.Context, endpoint string,
 func (t *HTTPTransport) parseTxResponse(endpoint string, respBody []byte) (*api.TransactionExtention, error) {
 	var resp struct {
 		Error      string `json:"Error"`
-		TxID       string `json:"txID"`
+		TxID       string `json:"txID,case:ignore"`
 		RawDataHex string `json:"raw_data_hex"`
 	}
 	if err := json.Unmarshal(respBody, &resp); err != nil {
@@ -280,14 +279,23 @@ func (t *HTTPTransport) parseTxResponse(endpoint string, respBody []byte) (*api.
 		return nil, t.wrapErr(endpoint, fmt.Errorf("unmarshal raw_data_hex: %w", err))
 	}
 
-	txid, err := hex.DecodeString(resp.TxID)
+	// SignTransaction hashes the re-encoded message. Reject a wire encoding
+	// that protobuf would normalize to different bytes before signing.
+	signingBytes, err := proto.Marshal(rawData)
 	if err != nil {
-		return nil, t.wrapErr(endpoint, fmt.Errorf("decode txID: %w", err))
+		return nil, t.wrapErr(endpoint, fmt.Errorf("marshal raw_data: %w", err))
+	}
+	if !bytes.Equal(signingBytes, rawBytes) {
+		return nil, t.wrapErr(endpoint, fmt.Errorf("%w: raw_data_hex changed after decoding", ErrInvalidTransaction))
+	}
+	txid := sha256.Sum256(rawBytes)
+	if resp.TxID != "" && !strings.EqualFold(resp.TxID, hex.EncodeToString(txid[:])) {
+		return nil, t.wrapErr(endpoint, fmt.Errorf("%w: txID does not match raw_data_hex", ErrInvalidTransaction))
 	}
 
 	return &api.TransactionExtention{
 		Transaction: &core.Transaction{RawData: rawData},
-		Txid:        txid,
+		Txid:        txid[:],
 		Result:      &api.Return{Result: true, Code: api.Return_SUCCESS},
 	}, nil
 }
@@ -346,10 +354,10 @@ type httpPermissionKeyRequest struct {
 
 type httpPermissionRequest struct {
 	Type           int32                      `json:"type"`
-	ID             int32                      `json:"id,omitempty"`
+	ID             int32                      `json:"id,omitzero"`
 	PermissionName string                     `json:"permission_name"`
 	Threshold      int64                      `json:"threshold"`
-	ParentID       int32                      `json:"parent_id,omitempty"`
+	ParentID       int32                      `json:"parent_id,omitzero"`
 	Operations     string                     `json:"operations,omitempty"`
 	Keys           []httpPermissionKeyRequest `json:"keys"`
 }
@@ -714,8 +722,8 @@ func (t *HTTPTransport) DeployContract(ctx context.Context, contract *core.Creat
 
 // abiEntriesJSON renders the entries of an ABI as the JSON array the
 // deployment endpoint expects in "abi".
-func abiEntriesJSON(contractABI *core.SmartContract_ABI) (json.RawMessage, error) {
-	entries := make([]json.RawMessage, 0, len(contractABI.GetEntrys()))
+func abiEntriesJSON(contractABI *core.SmartContract_ABI) (jsontext.Value, error) {
+	entries := make([]jsontext.Value, 0, len(contractABI.GetEntrys()))
 	for i, entry := range contractABI.GetEntrys() {
 		b, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(entry)
 		if err != nil {

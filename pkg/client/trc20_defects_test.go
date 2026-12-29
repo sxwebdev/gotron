@@ -36,19 +36,19 @@ func TestTRC20ConstantCallsRejectEmptyConstantResult(t *testing.T) {
 
 	calls := map[string]func(*Client) error{
 		"TRC20GetName": func(c *Client) error {
-			_, err := c.TRC20GetName(context.Background(), testAddr)
+			_, err := c.TRC20GetName(t.Context(), testAddr)
 			return err
 		},
 		"TRC20GetSymbol": func(c *Client) error {
-			_, err := c.TRC20GetSymbol(context.Background(), testAddr)
+			_, err := c.TRC20GetSymbol(t.Context(), testAddr)
 			return err
 		},
 		"TRC20GetDecimals": func(c *Client) error {
-			_, err := c.TRC20GetDecimals(context.Background(), testAddr)
+			_, err := c.TRC20GetDecimals(t.Context(), testAddr)
 			return err
 		},
 		"TRC20ContractBalance": func(c *Client) error {
-			_, err := c.TRC20ContractBalance(context.Background(), testAddr2, testAddr)
+			_, err := c.TRC20ContractBalance(t.Context(), testAddr2, testAddr)
 			return err
 		},
 	}
@@ -85,7 +85,7 @@ func TestTRC20GetDecimalsRejectsEmptyPayload(t *testing.T) {
 
 	c := constantResultClient([][]byte{{}})
 
-	_, err := c.TRC20GetDecimals(context.Background(), testAddr)
+	_, err := c.TRC20GetDecimals(t.Context(), testAddr)
 	require.ErrorIs(t, err, ErrNilResponse)
 }
 
@@ -94,7 +94,7 @@ func TestTRC20ContractBalanceRejectsEmptyPayload(t *testing.T) {
 
 	c := constantResultClient([][]byte{{}})
 
-	_, err := c.TRC20ContractBalance(context.Background(), testAddr2, testAddr)
+	_, err := c.TRC20ContractBalance(t.Context(), testAddr2, testAddr)
 	require.ErrorIs(t, err, ErrNilResponse)
 	require.ErrorContains(t, err, testAddr)
 }
@@ -108,7 +108,7 @@ func TestTRC20GetDecimalsValidPayload(t *testing.T) {
 
 	c := constantResultClient([][]byte{word})
 
-	got, err := c.TRC20GetDecimals(context.Background(), testAddr)
+	got, err := c.TRC20GetDecimals(t.Context(), testAddr)
 	require.NoError(t, err)
 	require.Equal(t, int64(6), got.Int64())
 }

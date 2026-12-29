@@ -40,13 +40,8 @@ func TestHexStringToBytes(t *testing.T) {
 	})
 }
 
-func TestToHex(t *testing.T) {
-	require.Equal(t, "0x0", tronutils.ToHex(nil))
-	require.Equal(t, "0x0a", tronutils.ToHex([]byte{0x0a}))
-}
-
 func TestToHexArray(t *testing.T) {
-	require.Equal(t, []string{"0x01", "0x02"}, tronutils.ToHexArray([][]byte{{0x01}, {0x02}}))
+	require.Equal(t, []string{"0x01", "0x02", "0x0"}, tronutils.ToHexArray([][]byte{{0x01}, {0x02}, nil}))
 }
 
 func TestFromHex(t *testing.T) {

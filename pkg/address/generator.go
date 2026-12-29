@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/decred/dcrd/hdkeychain/v3"
-	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/sxwebdev/go-bip39"
+	"github.com/sxwebdev/gotron/internal/keys"
 )
 
 // hdNetParams satisfies hdkeychain.NetworkParams. The extended-key version bytes
@@ -104,10 +104,11 @@ func (ag *Generator) Generate(index uint32) (*Address, error) {
 		return nil, fmt.Errorf("failed to get private key: %w", err)
 	}
 
-	privKey, err := crypto.ToECDSA(privKeyBytes)
+	defer clear(privKeyBytes)
+	privKey, err := keys.Parse(privKeyBytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert private key: %w", err)
 	}
 
-	return fromECDSA(privKey, ag.mnemonic)
+	return fromKey(privKey, ag.mnemonic)
 }

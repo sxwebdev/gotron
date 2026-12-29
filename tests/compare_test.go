@@ -23,7 +23,7 @@ func TestCompare_BlockHeight(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcHeight, err := grpcClient.GetLastBlockHeight(ctx)
@@ -49,7 +49,7 @@ func TestCompare_ChainParams(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcParams, err := grpcClient.ChainParams(ctx)
@@ -72,7 +72,7 @@ func TestCompare_AccountBalance(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcBalance, err := grpcClient.GetAccountBalance(ctx, testAddress)
@@ -104,7 +104,7 @@ func TestCompare_BlockByNum(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	num := recentBlockNum(t)
@@ -127,7 +127,7 @@ func TestCompare_BlockByHash(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	ext, err := grpcClient.GetBlockByHeight(ctx, recentBlockNum(t))
@@ -150,7 +150,7 @@ func TestCompare_TransactionInfoByBlockNum(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	num := recentBlockNum(t)
@@ -175,7 +175,7 @@ func TestCompare_TransactionByHash(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 
 	block, err := grpcClient.GetBlockByHeight(ctx, recentBlockNum(t))
@@ -207,7 +207,7 @@ func TestCompare_Contract(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcContract, err := grpcClient.GetContract(ctx, usdtContract)
@@ -232,7 +232,7 @@ func TestCompare_AssetIssue(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	assetID := "1002000" // BTT
@@ -262,7 +262,7 @@ func TestCompare_AssetIssueListByName(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcAssets, err := grpcClient.GetAssetIssueListByName(ctx, bttAssetName)
@@ -304,7 +304,7 @@ func TestCompare_AccountDetails(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcAcc, err := grpcClient.GetAccount(ctx, testAddress)
@@ -345,7 +345,7 @@ func TestCompare_AccountResourceMaps(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcRes, err := grpcClient.GetAccountResource(ctx, testAddress)
@@ -373,7 +373,7 @@ func TestCompare_StakeInfo(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcInfo, err := grpcClient.GetStakeInfo(ctx, stakedAddress)
@@ -401,7 +401,7 @@ func TestCompare_ListWitnesses(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcList, err := grpcClient.ListWitnesses(ctx)
@@ -426,7 +426,7 @@ func TestCompare_Rewards(t *testing.T) {
 	httpClient := newHTTPClient(t)
 	defer func() { _ = httpClient.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	grpcBrokerage, err := grpcClient.GetWitnessBrokerage(ctx, stakedAddress)

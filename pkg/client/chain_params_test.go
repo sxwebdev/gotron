@@ -27,7 +27,7 @@ func chainParamsFake() *fakeTransport {
 
 func TestChainParams(t *testing.T) {
 	c := newTestClient(chainParamsFake())
-	p, err := c.ChainParams(context.Background())
+	p, err := c.ChainParams(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, int64(420), p.EnergyFee)
 	require.Equal(t, int64(1000), p.TransactionFee)
@@ -48,7 +48,7 @@ func TestChainParamsWithoutHarden(t *testing.T) {
 			}}, nil
 		},
 	})
-	p, err := c.ChainParams(context.Background())
+	p, err := c.ChainParams(t.Context())
 	require.NoError(t, err)
 	require.False(t, p.AllowHardenResourceCalculation)
 }
@@ -56,10 +56,10 @@ func TestChainParamsWithoutHarden(t *testing.T) {
 func TestChainParam(t *testing.T) {
 	c := newTestClient(chainParamsFake())
 
-	got, err := c.ChainParam(context.Background(), "getEnergyFee")
+	got, err := c.ChainParam(t.Context(), "getEnergyFee")
 	require.NoError(t, err)
 	require.Equal(t, int64(420), got.Value)
 
-	_, err = c.ChainParam(context.Background(), "doesNotExist")
+	_, err = c.ChainParam(t.Context(), "doesNotExist")
 	require.ErrorContains(t, err, "not found")
 }

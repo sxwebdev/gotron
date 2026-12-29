@@ -43,9 +43,7 @@ func TestGenerate(t *testing.T) {
 		t.Fatalf("Generate() error = %v", err)
 	}
 
-	t.Logf("generated address / private key: %s / %s", addr.Address, addr.PrivateKey)
-
-	if len(addr.PrivateKey) == 0 {
+	if len(addr.PrivateKeyHex()) == 0 {
 		t.Error("Generate() returned empty private key")
 	}
 	if len(addr.Address) == 0 {
@@ -131,8 +129,8 @@ func TestFromMnemonic(t *testing.T) {
 
 			if addr != nil {
 				require.Equal(t, tt.expectedAddress, addr.Address)
-				require.Equal(t, tt.expectedPrivateKey, addr.PrivateKey)
-				require.Equal(t, tt.expectedPublicKey, addr.PublicKey)
+				require.Equal(t, tt.expectedPrivateKey, addr.PrivateKeyHex())
+				require.Equal(t, tt.expectedPublicKey, addr.PublicKeyHex())
 			}
 		})
 	}
@@ -149,8 +147,8 @@ func TestFromPrivateKey(t *testing.T) {
 		privateKey string
 		wantErr    bool
 	}{
-		{"valid key", addr.PrivateKey, false},
-		{"with 0x prefix", "0x" + addr.PrivateKey, false},
+		{"valid key", addr.PrivateKeyHex(), false},
+		{"with 0x prefix", "0x" + addr.PrivateKeyHex(), false},
 		{"empty key", "", true},
 		{"invalid hex", "zzz", true},
 	}
@@ -211,7 +209,7 @@ func TestAddressGenerator_Generate(t *testing.T) {
 			t.Fatal("Generate() returned nil address")
 		}
 
-		if len(addr.PrivateKey) == 0 {
+		if len(addr.PrivateKeyHex()) == 0 {
 			t.Error("Generate() returned empty private key")
 		}
 
@@ -228,7 +226,6 @@ func TestAddressGenerator_Generate(t *testing.T) {
 		}
 
 		t.Logf("Generated address at index 0: %s", addr.Address)
-		t.Logf("Private key: %s", addr.PrivateKey)
 	})
 
 	t.Run("generate multiple addresses with different indices", func(t *testing.T) {
@@ -302,7 +299,7 @@ func TestAddressGenerator_Generate(t *testing.T) {
 				addr1.Address, addr2.Address)
 		}
 
-		if addr1.PrivateKey != addr2.PrivateKey {
+		if !addr1.PrivateKey.Key.Equals(&addr2.PrivateKey.Key) {
 			t.Error("Same mnemonic and index should produce same private key")
 		}
 	})

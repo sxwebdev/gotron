@@ -5,8 +5,9 @@ import (
 	"math/big"
 	"testing"
 
-	ethcrypto "github.com/ethereum/go-ethereum/crypto"
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/stretchr/testify/require"
+	"github.com/sxwebdev/gotron/pkg/address"
 	"github.com/sxwebdev/gotron/pkg/tronutils"
 )
 
@@ -80,8 +81,10 @@ func TestAddressString(t *testing.T) {
 }
 
 func TestPubkeyToAddress(t *testing.T) {
+	require.Nil(t, tronutils.PubkeyToAddress(nil))
+	require.Nil(t, tronutils.PubkeyToAddress(new(secp256k1.PublicKey)))
 	// Fixed key whose Tron address is known (cross-checked with pkg/address).
-	priv, err := ethcrypto.HexToECDSA("ef80f4f95fe356c6405a0ff976ea8e7ee85caf6a9fd9f4a073ddf46b149733ee")
+	priv, err := address.FromPrivateKey("ef80f4f95fe356c6405a0ff976ea8e7ee85caf6a9fd9f4a073ddf46b149733ee")
 	require.NoError(t, err)
 
 	a := tronutils.PubkeyToAddress(priv.PublicKey)

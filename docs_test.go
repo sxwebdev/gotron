@@ -8,7 +8,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/sxwebdev/gotron/pkg/address"
+	"github.com/sxwebdev/gotron/pkg/client"
 	"github.com/sxwebdev/gotron/pkg/tronutils"
+	"github.com/sxwebdev/gotron/schema/pb/core"
 )
 
 // documentedAddressAPI lists every pkg/address identifier the docs are allowed
@@ -29,9 +31,7 @@ var documentedAddressAPI = map[string]any{
 	"Validate":         address.Validate,
 }
 
-// documentedTronutilsAPI plays the same role for pkg/tronutils. Deprecated
-// symbols (ToHex, HexStringToBytes) are deliberately absent so that documenting
-// one fails this test instead of steering readers towards them.
+// documentedTronutilsAPI plays the same role for pkg/tronutils.
 var documentedTronutilsAPI = map[string]any{
 	"Base58ToAddress":  tronutils.Base58ToAddress,
 	"Base64ToAddress":  tronutils.Base64ToAddress,
@@ -91,15 +91,18 @@ func TestDocsReferenceRealAPI(t *testing.T) {
 
 // TestDocumentedSigningFlowCompiles exercises the exact call sequence the README
 // and doc.go show for signing: FromPrivateKey followed by SignTransaction on the
-// returned *ecdsa.PrivateKey field.
+// returned *secp256k1.PrivateKey field.
 func TestDocumentedSigningFlowCompiles(t *testing.T) {
 	t.Parallel()
 
 	generated, err := address.Generate()
 	require.NoError(t, err)
 
-	signer, err := address.FromPrivateKey(generated.PrivateKey)
+	defer generated.PrivateKey.Zero()
+	signer, err := address.FromPrivateKey(generated.PrivateKeyHex())
 	require.NoError(t, err)
-	require.NotNil(t, signer.PrivateKeyECDSA)
+	require.NotNil(t, signer.PrivateKey)
+	defer signer.PrivateKey.Zero()
+	require.NoError(t, new(client.Client).SignTransaction(&core.Transaction{}, signer.PrivateKey))
 	require.Equal(t, generated.Address, signer.Address)
 }

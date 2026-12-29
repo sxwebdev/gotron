@@ -2,13 +2,12 @@ package tronutils
 
 import (
 	"bytes"
-	"crypto/ecdsa"
 	"database/sql/driver"
 	"encoding/base64"
 	"fmt"
 	"math/big"
 
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
 
 const (
@@ -86,14 +85,12 @@ func (a Address) String() string {
 	return EncodeCheck(a.Bytes())
 }
 
-// PubkeyToAddress returns address from ecdsa public key
-func PubkeyToAddress(p ecdsa.PublicKey) Address {
-	address := crypto.PubkeyToAddress(p)
-
-	addressTron := make([]byte, 0)
-	addressTron = append(addressTron, TronBytePrefix)
-	addressTron = append(addressTron, address.Bytes()...)
-	return addressTron
+// PubkeyToAddress derives a Tron address from a secp256k1 public key.
+func PubkeyToAddress(pub *secp256k1.PublicKey) Address {
+	if pub == nil || !pub.IsOnCurve() {
+		return nil
+	}
+	return append(Address{TronBytePrefix}, Keccak256(pub.SerializeUncompressed()[1:])[12:]...)
 }
 
 // Scan implements Scanner for database/sql.

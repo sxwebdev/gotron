@@ -1,15 +1,14 @@
 package client_test
 
 import (
-	"context"
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/sxwebdev/gotron/pkg/client"
 )
 
-func initClient() (*client.Client, error) {
+func initClient(t *testing.T) *client.Client {
+	t.Helper()
 	// Initialize the Tron client for testing
 	cfg := client.Config{
 		Nodes: []client.NodeConfig{
@@ -21,40 +20,33 @@ func initClient() (*client.Client, error) {
 		},
 	}
 
-	client, err := client.New(cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return client, nil
+	c, err := client.New(cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, c.Close()) })
+	return c
 }
 
 func TestGetNowBlock(t *testing.T) {
-	c, err := initClient()
+	c := initClient(t)
+
+	number, err := c.GetLastBlockHeight(t.Context())
 	require.NoError(t, err)
 
-	number, err := c.GetLastBlockHeight(context.Background())
-	require.NoError(t, err)
-
-	fmt.Println(number)
+	require.Positive(t, number)
 }
 
 func TestGetAccount(t *testing.T) {
-	c, err := initClient()
-	require.NoError(t, err)
+	c := initClient(t)
 
-	account, err := c.GetAccount(context.Background(), "TDEPJkL1dUGWvrJ4pFkFok2x2zoW3diFMh")
+	account, err := c.GetAccount(t.Context(), "TDEPJkL1dUGWvrJ4pFkFok2x2zoW3diFMh")
 	require.NoError(t, err)
 	require.NotNil(t, account)
 }
 
 func TestGetAccountBalance(t *testing.T) {
-	c, err := initClient()
-	require.NoError(t, err)
+	c := initClient(t)
 
-	balance, err := c.GetAccountBalance(context.Background(), "TDEPJkL1dUGWvrJ4pFkFok2x2zoW3diFMh")
+	balance, err := c.GetAccountBalance(t.Context(), "TDEPJkL1dUGWvrJ4pFkFok2x2zoW3diFMh")
 	require.NoError(t, err)
 	require.Greater(t, balance, client.SUN(0))
-
-	fmt.Println(balance)
 }

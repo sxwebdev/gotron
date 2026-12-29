@@ -45,7 +45,7 @@ func TestGetNodeInfo_GRPC(t *testing.T) {
 	c := newTronGridGRPCClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	info, err := c.GetNodeInfo(ctx)
@@ -61,7 +61,7 @@ func TestGetNodeInfo_HTTP(t *testing.T) {
 	c := newTronGridHTTPClient(t)
 	defer func() { _ = c.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	info, err := c.GetNodeInfo(ctx)
